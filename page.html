@@ -2046,18 +2046,29 @@ async function openSetup(){
   stopSetupPoll();stopSetupCountdown();
   gate.classList.add('show');                   // 每次启动都弹引导层
   if(ready)startApp();                          // 后期：主界面在后台照常就绪
-  if(ready){
-    sub.textContent='当前已定位 tela。可在此修改路径，10 秒后自动继续，也可点「关闭」立即进入。';
-    skipBtn.style.display='';skipBtn.textContent='关闭';
-    cdEl.style.display='block';
-    hint.className='hint';hint.textContent='已配置：'+(st.tela_bin||'')+'　模型目录：'+(st.models_dir||'');
+  let cdStarted=false;
+  function startCd(){
+    if(setupCdTimer||cdStarted)return;          // 只起一次；停驻后不自动重启
+    cdStarted=true;
     let left=10;
+    cdEl.style.display='block';
     cdEl.textContent='10 秒后自动关闭，也可点「关闭」立即进入';
     setupCdTimer=setInterval(()=>{
       left--;
       if(left<=0){closeSetupGate();return;}
       cdEl.textContent=left+' 秒后自动关闭，也可点「关闭」立即进入';
     },1000);
+  }
+  function holdCd(reason){
+    stopSetupCountdown();
+    cdEl.style.display='none';
+    hint.className='hint err';hint.textContent=reason;
+  }
+  if(ready){
+    sub.textContent='当前已定位 tela。体检全部必需项通过后 10 秒自动继续；若缺少任何必需项则停驻本页，也可点「关闭」立即进入。';
+    skipBtn.style.display='';skipBtn.textContent='关闭';
+    cdEl.style.display='none';                  // 等首次体检结果再决定是否计时
+    hint.className='hint';hint.textContent='已配置：'+(st.tela_bin||'')+'　模型目录：'+(st.models_dir||'')+'　体检中…';
   }else{
     sub.textContent='首次使用需要告诉这个界面你的 tela 装在哪里。下面会体检 tela 本体及全部前置（显卡/驱动、模型、ffmpeg 等）；全部必需项通过后才能进入。';
     skipBtn.style.display='none';               // 初始化强制，不允许跳过
@@ -2101,10 +2112,24 @@ async function openSetup(){
           '<div class="det">'+escHtml(c.detail)+'</div>'+fix+'</div></div>';
       }).join('');
       setProbe(rows,checks.filter(c=>c.ok).length,checks.length);
+      if(ready){
+        if(usable){                             // 必需项全过 → 起 10 秒倒计时（仅一次）
+          if(!cdStarted){
+            hint.className='hint ok';hint.textContent='全部必需项通过，10 秒后自动进入。';
+            startCd();
+          }else if(!setupCdTimer){
+            hint.className='hint ok';hint.textContent='必需项已补齐，可点「检测并进入」或「关闭」继续。';
+          }
+        }else{
+          const missing=checks.filter(c=>c.required&&!c.ok).map(c=>c.label).join('、');
+          holdCd('缺少必需项：'+missing+'。已停止自动关闭，请按上方清单补齐后手动进入。');
+        }
+      }
     }catch(e){
       if(gen!==probeGen)return;
       usable=false;goBtn.disabled=true;
       setProbe('<div class="ck bad"><div class="ic">!</div><div class="body"><div class="top"><span class="name">检测请求失败</span></div><div class="det">'+escHtml(e.message)+'</div></div></div>',0,0);
+      if(ready)holdCd('体检请求失败，已停止自动关闭，请检查服务后重试。');
     }finally{probing=false;}
   }
   function onInput(){clearTimeout(inputTimer);inputTimer=setTimeout(()=>probeNow(false),250);}
