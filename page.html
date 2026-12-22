@@ -381,61 +381,63 @@ html[data-theme="dark"] .gitem.on{box-shadow:0 2px 8px rgba(255,122,26,.12)}
 #setupGate{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
   background:rgba(20,14,8,.48);backdrop-filter:blur(4px)}
 #setupGate.show{display:flex}
-.setupCard{width:min(580px,94vw);max-height:92vh;overflow:auto;background:var(--node);border:1px solid var(--bd);
-  border-radius:18px;box-shadow:0 20px 70px rgba(0,0,0,.32);color:var(--ink);font-size:14px}
-.setupCard .cardHd{padding:20px 26px 16px;background:linear-gradient(135deg,var(--xm-50),var(--xm-100));
-  border-bottom:1px solid var(--bd);border-radius:18px 18px 0 0}
-.setupCard .cardHd .row{display:flex;align-items:center;gap:10px}
-.setupCard .cardHd .mark{width:32px;height:32px;flex:0 0 32px;border-radius:10px;
+.setupCard{width:min(720px,95vw);max-height:96vh;overflow:auto;background:var(--node);border:1px solid var(--bd);
+  border-radius:16px;box-shadow:0 20px 70px rgba(0,0,0,.32);color:var(--ink);font-size:14px}
+.setupCard .cardHd{padding:14px 22px 12px;background:linear-gradient(135deg,var(--xm-50),var(--xm-100));
+  border-bottom:1px solid var(--bd);border-radius:16px 16px 0 0}
+.setupCard .cardHd .row{display:flex;align-items:center;gap:9px}
+.setupCard .cardHd .mark{width:28px;height:28px;flex:0 0 28px;border-radius:8px;
   background:linear-gradient(135deg,var(--xm-400),var(--xm-600));color:#fff;
-  display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;
   box-shadow:0 3px 10px var(--acc-soft2)}
-.setupCard h2{margin:0;font-size:19px;color:var(--ink);font-weight:700}
-.setupCard .sub{margin:8px 0 0;font-size:12px;color:var(--mute);line-height:1.6}
-.setupCard .cardBd{padding:18px 26px 22px}
-.setupCard label{display:block;font-size:12px;color:var(--mute);margin-bottom:6px;font-weight:500}
-.setupCard input{width:100%;background:var(--field);border:1px solid var(--field-bd);border-radius:9px;
-  padding:9px 12px;font:13px/1.5 "MiSans","PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);outline:none;
+.setupCard h2{margin:0;font-size:17px;color:var(--ink);font-weight:700}
+.setupCard .sub{margin:5px 0 0;font-size:11.5px;color:var(--mute);line-height:1.45}
+.setupCard .cardBd{padding:12px 22px 14px}
+.setupCard label{display:block;font-size:11.5px;color:var(--mute);margin-bottom:4px;font-weight:500}
+.setupCard input{width:100%;background:var(--field);border:1px solid var(--field-bd);border-radius:8px;
+  padding:7px 10px;font:12.5px/1.4 "MiSans","PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);outline:none;
   transition:border-color .12s,box-shadow .12s}
 .setupCard input:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
-.setupCard .fld{margin-bottom:12px}
-.setupCard .acts{display:flex;gap:10px;margin-top:16px;justify-content:flex-end}
-.setupCard button{border:1px solid var(--bd);background:var(--field);color:var(--ink2);border-radius:9px;
-  padding:8px 16px;font-size:13px;cursor:pointer;transition:border-color .12s,background .12s,color .12s}
+.setupCard .fld{margin-bottom:8px}
+.setupCard .acts{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+.setupCard button{border:1px solid var(--bd);background:var(--field);color:var(--ink2);border-radius:8px;
+  padding:6px 14px;font-size:12.5px;cursor:pointer;transition:border-color .12s,background .12s,color .12s}
 .setupCard button:hover{border-color:var(--acc-line);color:var(--acc-deep)}
 .setupCard button.primary{background:linear-gradient(135deg,var(--xm-400),var(--xm-600));border:0;color:#fff;font-weight:600}
 .setupCard button.primary:disabled{opacity:.45;cursor:not-allowed}
-.setupCard .hint{margin-top:12px;font-size:12px;color:var(--mute);line-height:1.6;padding:9px 12px;
-  background:var(--xm-25);border:1px solid var(--field-bd);border-radius:9px;min-height:20px}
+.setupCard .hint{margin-top:8px;font-size:11.5px;color:var(--mute);line-height:1.45;padding:6px 10px;
+  background:var(--xm-25);border:1px solid var(--field-bd);border-radius:8px;min-height:18px}
 .setupCard .hint.ok{color:var(--ok);background:var(--acc-soft);border-color:var(--acc-line)}
 .setupCard .hint.err{color:var(--err);background:var(--err-surface,rgba(240,68,56,.1))}
-.setupCard .detected{margin-top:10px;font-size:12px;color:var(--mute)}
-.setupCard .detected button{background:transparent;border:0;color:var(--acc);padding:0;font-size:12px;text-decoration:underline}
+.setupCard .detected{margin-top:6px;font-size:11.5px;color:var(--mute)}
+.setupCard .detected button{background:transparent;border:0;color:var(--acc);padding:0;font-size:11.5px;text-decoration:underline}
 /* 体检进度条 */
-.setupCard .score{display:flex;align-items:center;gap:10px;margin:14px 0 12px}
-.setupCard .score .bar{flex:1;height:6px;border-radius:99px;background:var(--xm-100);overflow:hidden}
+.setupCard .score{display:flex;align-items:center;gap:9px;margin:9px 0 8px}
+.setupCard .score .bar{flex:1;height:5px;border-radius:99px;background:var(--xm-100);overflow:hidden}
 .setupCard .score .bar i{display:block;height:100%;width:0;border-radius:99px;
   background:linear-gradient(90deg,var(--xm-400),var(--xm-600));transition:width .25s}
-.setupCard .score .txt{font-size:12px;color:var(--mute);white-space:nowrap;font-weight:600}
+.setupCard .score .txt{font-size:11.5px;color:var(--mute);white-space:nowrap;font-weight:600}
 .setupCard .score .txt b{color:var(--xm-600);font-weight:700}
-/* 体检清单 */
-.setupCard .probe{margin-top:4px;display:flex;flex-direction:column;gap:6px}
-.setupCard .ck{display:flex;align-items:flex-start;gap:9px;padding:8px 11px;border-radius:9px;
-  background:var(--xm-25);border:1px solid var(--field-bd)}
+/* 体检清单：双列网格，一屏看全 */
+.setupCard .probe{margin-top:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.setupCard .ck{display:flex;align-items:flex-start;gap:7px;padding:6px 9px;border-radius:8px;
+  background:var(--xm-25);border:1px solid var(--field-bd);min-width:0}
 .setupCard .ck.ok{border-color:var(--acc-line)}
 .setupCard .ck.bad{background:var(--err-surface,rgba(240,68,56,.08));border-color:var(--err)}
-.setupCard .ck .ic{width:18px;height:18px;flex:0 0 18px;border-radius:50%;display:flex;
-  align-items:center;justify-content:center;font-size:11px;font-weight:700;margin-top:1px}
+.setupCard .ck .ic{width:16px;height:16px;flex:0 0 16px;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;font-size:10px;font-weight:700;margin-top:1px}
 .setupCard .ck.ok .ic{background:var(--ok);color:#fff}
 .setupCard .ck.bad .ic{background:var(--err);color:#fff}
 .setupCard .ck .body{flex:1;min-width:0}
-.setupCard .ck .top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.setupCard .ck .name{font-size:12.5px;color:var(--ink);font-weight:600}
-.setupCard .ck .tag{font-size:10px;padding:1px 6px;border-radius:99px;background:var(--xm-100);color:var(--acc-deep)}
+.setupCard .ck .top{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;min-width:0}
+.setupCard .ck .name{font-size:12px;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.setupCard .ck .tag{font-size:9.5px;padding:0 5px;border-radius:99px;background:var(--xm-100);color:var(--acc-deep);flex:0 0 auto}
 .setupCard .ck .tag.opt{background:var(--field);color:var(--mute)}
-.setupCard .ck .det{font-size:11.5px;color:var(--mute);line-height:1.5;margin-top:2px;word-break:break-all}
-.setupCard .ck.bad .fix{font-size:11px;color:var(--acc-deep);margin-top:3px}
-.setupCard .countdown{margin-top:10px;font-size:12px;color:var(--mute);text-align:center}
+.setupCard .ck .det{font-size:10.5px;color:var(--mute);line-height:1.35;margin-top:1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.setupCard .ck.bad .fix{font-size:10.5px;color:var(--acc-deep);margin-top:2px;line-height:1.35;word-break:break-all}
+.setupCard .countdown{margin-top:7px;font-size:11.5px;color:var(--mute);text-align:center}
+@media(max-width:620px){.setupCard .probe{grid-template-columns:1fr}.setupCard .ck .det{white-space:normal}}
 html[data-theme="dark"] #setupGate{background:rgba(0,0,0,.62)}
 html[data-theme="dark"] .setupCard .cardHd{background:linear-gradient(135deg,var(--xm-50),var(--xm-75))}
 </style>
@@ -2109,7 +2111,7 @@ async function openSetup(){
         const fix=(!c.ok&&c.fix)?'<div class="fix">↳ '+escHtml(c.fix)+'</div>':'';
         return '<div class="ck '+(c.ok?'ok':'bad')+'"><div class="ic">'+(c.ok?'✓':'!')+'</div>'+
           '<div class="body"><div class="top"><span class="name">'+escHtml(c.label)+'</span>'+req+'</div>'+
-          '<div class="det">'+escHtml(c.detail)+'</div>'+fix+'</div></div>';
+          '<div class="det" title="'+escHtml(c.detail)+'">'+escHtml(c.detail)+'</div>'+fix+'</div></div>';
       }).join('');
       setProbe(rows,checks.filter(c=>c.ok).length,checks.length);
       if(ready){
