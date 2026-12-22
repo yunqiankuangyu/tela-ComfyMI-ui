@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+
+# 运行时自动生成的目录（不应提交）
+media/
+thumbs/
+jobs/
+out/
+_sheet/
+bin/
+models/
+
+# 本机草稿 / 日志 / 临时产物
+draft.json
+config.json
+*.log
+*.tmp
+*.zip
+
+# 大文件（权重 / 引擎，绝不入库）
+*.safetensors
+*.gguf
+*.onnx
+*.exe
+*.dll
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 备份文件
+page.html.bak*
+*.bak
+_*bak*.html
