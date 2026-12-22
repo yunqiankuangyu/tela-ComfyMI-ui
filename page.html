@@ -406,6 +406,7 @@ html[data-theme="dark"] .gitem.on{box-shadow:0 2px 8px rgba(255,122,26,.12)}
 .setupCard .probe .err{color:var(--err)}
 .setupCard .probe .warn{color:var(--acc-deep)}
 .setupCard .probe b{font-weight:600}
+.setupCard .countdown{margin-top:12px;font-size:12px;color:var(--mute);text-align:center}
 </style>
 <script>try{if(localStorage.getItem('telaUI.theme.v1')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head>
@@ -413,7 +414,7 @@ html[data-theme="dark"] .gitem.on{box-shadow:0 2px 8px rgba(255,122,26,.12)}
 <div id="setupGate">
   <div class="setupCard">
     <h2>定位 tela 引擎</h2>
-    <p class="sub">首次使用需要告诉这个界面你的 tela 装在哪里。填写 tela 的根文件夹（里面包含 tela.exe 和 models 目录），检测通过后即可进入。</p>
+    <p class="sub" id="setupSub">首次使用需要告诉这个界面你的 tela 装在哪里。填写 tela 根文件夹（含 tela.exe），以及模型权重所在目录（官方包不带模型，需另行准备）；两项全部检测通过后才能进入。</p>
     <label for="setupRoot">tela 根文件夹</label>
     <input id="setupRoot" type="text" placeholder="例如 D://tela" autocomplete="off" spellcheck="false">
     <label for="setupModels">模型文件夹（可留空，自动探测）</label>
@@ -421,9 +422,10 @@ html[data-theme="dark"] .gitem.on{box-shadow:0 2px 8px rgba(255,122,26,.12)}
     <div class="probe" id="setupProbe">等待检测…</div>
     <div class="detected" id="setupDetected" style="display:none"></div>
     <div class="acts">
-      <button id="setupSkip" type="button">稍后设置</button>
+      <button id="setupSkip" type="button">关闭</button>
       <button id="setupCheck" type="button" class="primary">检测并进入</button>
     </div>
+    <div class="countdown" id="setupCountdown" style="display:none"></div>
     <div class="hint" id="setupHint">等待输入 tela 根目录…</div>
   </div>
 </div>
@@ -1991,24 +1993,44 @@ function startApp(){
   setInterval(renderTime,250);
   pollLoop();pollGpuLoop();loadJobsLoop();
 }
-let setupPollTimer=null;
+let setupPollTimer=null,setupCdTimer=null;
 function stopSetupPoll(){if(setupPollTimer){clearInterval(setupPollTimer);setupPollTimer=null;}}
+function stopSetupCountdown(){if(setupCdTimer){clearInterval(setupCdTimer);setupCdTimer=null;}}
+function closeSetupGate(){stopSetupPoll();stopSetupCountdown();$('setupGate').classList.remove('show');if(!APP_STARTED)startApp();}
 function escHtml(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 async function openSetup(){
-  const gate=$('setupGate'),hint=$('setupHint'),root=$('setupRoot'),models=$('setupModels'),det=$('setupDetected'),probeEl=$('setupProbe'),goBtn=$('setupCheck');
+  const gate=$('setupGate'),hint=$('setupHint'),root=$('setupRoot'),models=$('setupModels'),det=$('setupDetected'),probeEl=$('setupProbe'),goBtn=$('setupCheck'),skipBtn=$('setupSkip'),cdEl=$('setupCountdown'),sub=$('setupSub');
   let st=null;
   try{st=await fetchJson('/api/setup',5000);}catch(e){}
-  if(st&&st.ready){startApp();return;}            // 已配置 → 直接进 UI
-  stopSetupPoll();
-  gate.classList.add('show');                    // 未配置或手动点开 → 显示引导层
-  hint.className='hint';hint.textContent='输入路径后会自动检测，显示是否可用；确认后点「检测并进入」保存。';
+  const ready=!!(st&&st.ready);                 // 已配置=后期启动；未配置=初始化
+  stopSetupPoll();stopSetupCountdown();
+  gate.classList.add('show');                   // 每次启动都弹引导层
+  if(ready)startApp();                          // 后期：主界面在后台照常就绪
+  if(ready){
+    sub.textContent='当前已定位 tela。可在此修改路径，10 秒后自动继续，也可点「关闭」立即进入。';
+    skipBtn.style.display='';skipBtn.textContent='关闭';
+    cdEl.style.display='block';
+    hint.className='hint';hint.textContent='已配置：'+(st.tela_bin||'')+'　模型目录：'+(st.models_dir||'');
+    let left=10;
+    cdEl.textContent='10 秒后自动关闭，也可点「关闭」立即进入';
+    setupCdTimer=setInterval(()=>{
+      left--;
+      if(left<=0){closeSetupGate();return;}
+      cdEl.textContent=left+' 秒后自动关闭，也可点「关闭」立即进入';
+    },1000);
+  }else{
+    sub.textContent='首次使用需要告诉这个界面你的 tela 装在哪里。填写 tela 根文件夹（含 tela.exe），以及模型权重所在目录（官方包不带模型，需另行准备）；两项全部检测通过后才能进入。';
+    skipBtn.style.display='none';               // 初始化强制，不允许跳过
+    cdEl.style.display='none';
+    hint.className='hint';hint.textContent='输入路径后会自动检测，显示是否可用；全部通过后点「检测并进入」。';
+  }
   if(st&&st.detected){
     det.style.display='block';
     det.innerHTML='自动探测到：'+st.detected+' <button type="button" id="setupUseDetected">使用此路径</button>';
     $('setupUseDetected').onclick=()=>{root.value=st.detected;probeNow(false);};
   }else det.style.display='none';
-  // 预填探测到的路径
-  root.value=(st&&st.detected)?st.detected:'';
+  // 预填当前配置（后期）或探测结果（初始化）
+  root.value=(st&&(st.root||st.detected))||'';
   models.value=(st&&st.models_dir)?st.models_dir:'';
   let probing=false,lastKey='',usable=false,probeGen=0,lastHtml='',inputTimer=null;
   function setProbe(html){
@@ -2025,7 +2047,7 @@ async function openSetup(){
     try{
       const j=await fetchJson('/api/probe?root='+encodeURIComponent(rv)+'&models_dir='+encodeURIComponent(mv),4000);
       if(gen!==probeGen)return;                  // 忽略过期结果
-      usable=!!(j&&j.exe_ok);
+      usable=!!(j&&j.exe_ok&&j.models_ok);       // 全部通过才放行
       goBtn.disabled=!usable;
       const exeLine=j&&j.exe_ok
         ? '<div class="ok">✓ tela.exe 可用　'+escHtml(j.exe)+'</div>'
@@ -2052,15 +2074,14 @@ async function openSetup(){
   async function check(){
     const v=root.value.trim();
     if(!v){hint.className='hint err';hint.textContent='请先填写 tela 根文件夹';return;}
-    if(!usable){await probeNow(false);if(!usable){hint.className='hint err';hint.textContent='未找到可用的 tela.exe，请检查根文件夹';return;}}
+    if(!usable){await probeNow(false);if(!usable){hint.className='hint err';hint.textContent='tela.exe 与模型目录需全部通过，请检查路径';return;}}
     hint.className='hint';hint.textContent='保存中…';
     try{
       const r=await fetch('/api/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({root:v,models_dir:models.value.trim()})});
       const j=await r.json();
       if(j&&j.ok){
         hint.className='hint ok';hint.textContent='检测通过：'+j.tela_bin+'　模型目录：'+j.models_dir;
-        stopSetupPoll();gate.classList.remove('show');
-        if(!APP_STARTED){startApp();}
+        closeSetupGate();
         msg('已定位 tela：'+j.tela_bin+'　模型目录：'+j.models_dir);
       }
       else{hint.className='hint err';hint.textContent=(j&&j.err)?j.err:'检测失败，请检查路径';}
@@ -2068,9 +2089,9 @@ async function openSetup(){
   }
   $('setupCheck').onclick=check;
   root.onkeydown=e=>{if(e.key==='Enter')check();};
-  $('setupSkip').onclick=()=>{stopSetupPoll();gate.classList.remove('show');if(!APP_STARTED){startApp();msg('未定位 tela，出图前请先设置',true);}};
+  skipBtn.onclick=()=>{if(!ready)return;closeSetupGate();};
 }
-openSetup(false);
+openSetup();
 /* 点页面空白处关闭模型下拉：▾ 按钮和下拉内部各自处理，不在此时关闭 */
 document.addEventListener('click',e=>{
   if(!e.target.closest)return;
