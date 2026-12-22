@@ -549,7 +549,7 @@ function fail(t){msg(t,true);}
 /* 画布 */
 const canvas=$('canvas'),world=$('world'),wires=$('wires');
 const view={x:60,y:40,k:1};
-const ZOOM_MAX=8,ZOOM_MIN=.2;   // 缩放范围：800% 放大足以看清图片细节；20% 缩到全局概览
+const ZOOM_MAX=64,ZOOM_MIN=.2;   // 缩放范围：6400% 可把像素放到眼前逐个数（原 800% 不够放大）；20% 缩到全局概览
 /* 画布记忆：三种模式各记各的节点位置 + 平移/缩放（localStorage + 草稿双写） */
 const CANVAS_KEY='telaUI.canvas.v2',CANVAS_KEY_OLD='telaUI.canvas.v1';
 let savedPos={},savedView=null,MODE_CANVAS={};
