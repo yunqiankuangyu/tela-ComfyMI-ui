@@ -4,7 +4,7 @@ TELA 画布 —— 本地网页版 tela 引擎出片台
 拖入图片/视频 -> 填提示词 -> 点生成 -> 直接调用 tela.exe render 出片
 纯标准库；装了 Pillow 时自动用它生成参考图的无损等比例缩略图（/thumb/），没有也能跑，默认 127.0.0.1:8900
 """
-import json, mimetypes, os, re, subprocess, sys, threading, time, traceback, urllib.parse, webbrowser
+import json, mimetypes, os, re, shutil, subprocess, sys, threading, time, traceback, urllib.parse, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime
 mimetypes.add_type("image/webp", ".webp")
@@ -65,8 +65,45 @@ def probe_tela(root):
     return {"ok": True, "root": root, "tela_bin": exe, "models_dir": models or os.path.join(root, "models"),
             "models_found": bool(models), "model_cands": model_cands}
 
+_DOCTOR_CACHE = {"key": "", "t": 0.0, "data": None}
+
+def doctor_probe(exe, models_dir):
+    """调用 tela doctor --json 获取官方体检；带 3 秒缓存，避免引导页轮询反复启动进程"""
+    global _DOCTOR_CACHE
+    key = (exe or "") + "|" + (models_dir or "")
+    now = time.time()
+    if _DOCTOR_CACHE["key"] == key and now - _DOCTOR_CACHE["t"] < 3.0:
+        return _DOCTOR_CACHE["data"]
+    data = None
+    if exe and os.path.isfile(exe):
+        cmd = [exe, "doctor", "--json"]
+        if models_dir and os.path.isdir(models_dir):
+            cmd += ["--models", models_dir]
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=15,
+                               creationflags=0x08000000)
+            txt = (r.stdout or "").strip()
+            i = txt.find("{")
+            if i >= 0:
+                data = json.loads(txt[i:])
+        except Exception:
+            data = None
+    _DOCTOR_CACHE = {"key": key, "t": now, "data": data}
+    return data
+
+def _find_ffmpeg(exe):
+    """按官方口径找 ffmpeg / ffprobe：PATH（含 FFMPEG 覆盖）与 tela.exe 同目录"""
+    def one(name, env_override):
+        override = os.environ.get(env_override) or ""
+        for c in (override, shutil.which(name),
+                  os.path.join(os.path.dirname(exe or ""), name + ".exe")):
+            if c and os.path.isfile(c):
+                return c
+        return ""
+    return one("ffmpeg", "FFMPEG"), one("ffprobe", "FFPROBE")
+
 def probe_status(root, models_dir):
-    """轻量探测（不写配置）：给引导页轮询用，明确报告路径是否存在且可用"""
+    """全项体检（不写配置）：tela 本体 + 官方 doctor 的所有前置，给引导页轮询用"""
     root = os.path.abspath(os.path.expanduser((root or "").strip()))
     root_exists = bool(root and os.path.isdir(root))
     exe = ""
@@ -93,12 +130,60 @@ def probe_status(root, models_dir):
                         break
             if model_count >= 200:
                 break
+    doc = doctor_probe(exe, md if models_ok else "")
+    doc = doc if isinstance(doc, dict) else {}
+    gpu = doc.get("gpu") or {}
+    host = doc.get("host") or {}
+    build = doc.get("build") or {}
+    media = doc.get("media") or {}
+    cache = doc.get("cache") or {}
+    spill = doc.get("spill") or {}
+    assets = doc.get("assets") or {}
+    fpaths = _find_ffmpeg(exe)
+    gpu_ok = bool(gpu.get("ok") and gpu.get("support") == "supported"
+                  and gpu.get("kernel_image_ok", True) and gpu.get("runtime_version", 0) >= 12080)
+    ffmpeg_ok = bool(media.get("ffmpeg")) if media else bool(fpaths[0])
+    ffprobe_ok = bool(media.get("ffprobe")) if media else bool(fpaths[1])
+    checks = [
+        {"id": "exe", "label": "tela 引擎本体", "ok": exe_ok, "required": True,
+         "detail": ("v%s (abi v%s) · %s" % (doc.get("version", "?"), doc.get("abi_version", "?"), exe)) if exe_ok else "未找到 tela.exe（已查 根目录 / bin / v047/bin）",
+         "fix": "在上方填写 tela 安装根目录"},
+        {"id": "gpu", "label": "NVIDIA 显卡 / 驱动", "ok": gpu_ok, "required": True,
+         "detail": ("%s (sm_%s) · 驱动 %d.%d · CUDA %d.%d · %.1f/%.1f GiB" % (
+             gpu.get("name", "?"), gpu.get("cc", "?"),
+             gpu.get("driver_version", 0) // 1000, (gpu.get("driver_version", 0) % 1000) // 10,
+             gpu.get("runtime_version", 0) // 1000, (gpu.get("runtime_version", 0) % 1000) // 10,
+             gpu.get("vram_free_mb", 0) / 1024.0, gpu.get("vram_total_mb", 0) / 1024.0)) if gpu else "未获取 GPU 信息（需定位 tela.exe）",
+         "fix": "需 NVIDIA 显卡与 CUDA 12.8+ 驱动（R580+）"},
+        {"id": "models", "label": "模型权重目录", "ok": models_ok and model_count > 0, "required": True,
+         "detail": ("%s · %d 个权重文件" % (md, model_count)) if models_ok else "未找到模型目录",
+         "fix": "填写模型目录，或留空自动探测（官方包不带模型）"},
+        {"id": "ffmpeg", "label": "ffmpeg + ffprobe", "ok": ffmpeg_ok and ffprobe_ok, "required": True,
+         "detail": (media.get("version") or (fpaths[0] or "未找到")) if (ffmpeg_ok and ffprobe_ok) else "未在 PATH 找到（出 MP4 必需）",
+         "fix": "安装并加入 PATH：winget install Gyan.FFmpeg"},
+        {"id": "cache", "label": "缓存 / 临时目录", "ok": bool(cache.get("writable") and spill.get("writable")), "required": False,
+         "detail": ("可写 · %s" % cache.get("dir", "")) if (cache.get("writable") and spill.get("writable")) else "不可写或未获取",
+         "fix": "检查磁盘权限与剩余空间"},
+        {"id": "assets", "label": "预设资源", "ok": bool(assets.get("presets")), "required": False,
+         "detail": ("%d 个预设 · %s" % (len(assets.get("presets") or []), assets.get("default_preset", ""))) if assets.get("presets") else "未获取",
+         "fix": "检查 tela 安装目录下的 presets/"},
+        {"id": "host", "label": "主机内存", "ok": bool(host.get("allow_pin", True)), "required": False,
+         "detail": ("%.1f / %.1f GiB 可用" % (host.get("ram_avail_mb", 0) / 1024.0, host.get("ram_total_mb", 0) / 1024.0)) if host else "未获取",
+         "fix": "内存不足时可调小 --vram-budget / --ram-budget"},
+        {"id": "build", "label": "引擎构建", "ok": bool(build.get("cuda_architectures")), "required": False,
+         "detail": ("CUDA %s · 架构 %s" % (build.get("cuda_toolkit", "?"), build.get("cuda_architectures", "?"))) if build else "未获取",
+         "fix": ""},
+    ]
+    required_ok = all(c["ok"] for c in checks if c["required"])
     return {
         "root": root, "root_exists": root_exists,
-        "exe": exe, "exe_ok": exe_ok,
+        "exe": exe, "exe_ok": exe_ok, "version": doc.get("version", ""),
         "models_dir": md, "models_ok": models_ok, "models_explicit": md_explicit,
         "model_count": model_count,
-        "usable": exe_ok,
+        "ffmpeg": fpaths[0], "ffprobe": fpaths[1],
+        "ffmpeg_ok": ffmpeg_ok, "ffprobe_ok": ffprobe_ok,
+        "checks": checks, "required_ok": required_ok,
+        "usable": required_ok,
     }
 
 

@@ -377,56 +377,96 @@ html[data-theme="dark"] #galStage{background:linear-gradient(180deg,#222125 0%,#
 html[data-theme="dark"] #galView{background:#19191C;box-shadow:inset 0 2px 8px rgba(0,0,0,.5)}
 html[data-theme="dark"] .gitem.on{box-shadow:0 2px 8px rgba(255,122,26,.12)}
 
-/* ============ 首次引导：定位 tela 引擎 ============ */
+/* ============ 启动引导：tela 全项体检 · 小米 HyperOS 色阶 ============ */
 #setupGate{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
-  background:rgba(20,14,8,.45);backdrop-filter:blur(3px)}
+  background:rgba(20,14,8,.48);backdrop-filter:blur(4px)}
 #setupGate.show{display:flex}
-.setupCard{width:min(520px,92vw);background:var(--node);border:1px solid var(--bd);border-radius:16px;
-  box-shadow:0 18px 60px rgba(0,0,0,.3);padding:28px 30px;color:var(--ink);font-size:14px}
-.setupCard h2{margin:0 0 6px;font-size:20px;color:var(--ink)}
-.setupCard .sub{margin:0 0 20px;font-size:13px;color:var(--mute);line-height:1.6}
-.setupCard label{display:block;font-size:12px;color:var(--mute);margin-bottom:6px}
-.setupCard input{width:100%;background:var(--field);border:1px solid var(--field-bd);border-radius:8px;
-  padding:10px 12px;font:14px/1.5 inherit;color:var(--ink);outline:none}
+.setupCard{width:min(580px,94vw);max-height:92vh;overflow:auto;background:var(--node);border:1px solid var(--bd);
+  border-radius:18px;box-shadow:0 20px 70px rgba(0,0,0,.32);color:var(--ink);font-size:14px}
+.setupCard .cardHd{padding:20px 26px 16px;background:linear-gradient(135deg,var(--xm-50),var(--xm-100));
+  border-bottom:1px solid var(--bd);border-radius:18px 18px 0 0}
+.setupCard .cardHd .row{display:flex;align-items:center;gap:10px}
+.setupCard .cardHd .mark{width:32px;height:32px;flex:0 0 32px;border-radius:10px;
+  background:linear-gradient(135deg,var(--xm-400),var(--xm-600));color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;
+  box-shadow:0 3px 10px var(--acc-soft2)}
+.setupCard h2{margin:0;font-size:19px;color:var(--ink);font-weight:700}
+.setupCard .sub{margin:8px 0 0;font-size:12px;color:var(--mute);line-height:1.6}
+.setupCard .cardBd{padding:18px 26px 22px}
+.setupCard label{display:block;font-size:12px;color:var(--mute);margin-bottom:6px;font-weight:500}
+.setupCard input{width:100%;background:var(--field);border:1px solid var(--field-bd);border-radius:9px;
+  padding:9px 12px;font:13px/1.5 "MiSans","PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);outline:none;
+  transition:border-color .12s,box-shadow .12s}
 .setupCard input:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
-.setupCard .acts{display:flex;gap:10px;margin-top:20px;justify-content:flex-end}
-.setupCard button{border:1px solid var(--bd);background:var(--field);color:var(--ink2);border-radius:8px;
-  padding:9px 18px;font-size:14px;cursor:pointer;transition:border-color .12s,background .12s}
+.setupCard .fld{margin-bottom:12px}
+.setupCard .acts{display:flex;gap:10px;margin-top:16px;justify-content:flex-end}
+.setupCard button{border:1px solid var(--bd);background:var(--field);color:var(--ink2);border-radius:9px;
+  padding:8px 16px;font-size:13px;cursor:pointer;transition:border-color .12s,background .12s,color .12s}
 .setupCard button:hover{border-color:var(--acc-line);color:var(--acc-deep)}
 .setupCard button.primary{background:linear-gradient(135deg,var(--xm-400),var(--xm-600));border:0;color:#fff;font-weight:600}
-.setupCard button.primary:disabled{opacity:.5;cursor:not-allowed}
-.setupCard .hint{margin-top:16px;font-size:12px;color:var(--mute);line-height:1.6;padding:10px 12px;
-  background:var(--xm-25);border-radius:8px;min-height:20px}
-.setupCard .hint.ok{color:var(--ok);background:var(--acc-soft)}
+.setupCard button.primary:disabled{opacity:.45;cursor:not-allowed}
+.setupCard .hint{margin-top:12px;font-size:12px;color:var(--mute);line-height:1.6;padding:9px 12px;
+  background:var(--xm-25);border:1px solid var(--field-bd);border-radius:9px;min-height:20px}
+.setupCard .hint.ok{color:var(--ok);background:var(--acc-soft);border-color:var(--acc-line)}
 .setupCard .hint.err{color:var(--err);background:var(--err-surface,rgba(240,68,56,.1))}
-.setupCard .detected{margin-top:14px;font-size:12px;color:var(--mute)}
+.setupCard .detected{margin-top:10px;font-size:12px;color:var(--mute)}
 .setupCard .detected button{background:transparent;border:0;color:var(--acc);padding:0;font-size:12px;text-decoration:underline}
-.setupCard .probe{margin-top:12px;font-size:12px;line-height:1.7;color:var(--mute);padding:9px 12px;border-radius:8px;background:var(--field);border:1px solid var(--field-bd)}
-.setupCard .probe .ok{color:var(--ok)}
-.setupCard .probe .err{color:var(--err)}
-.setupCard .probe .warn{color:var(--acc-deep)}
-.setupCard .probe b{font-weight:600}
-.setupCard .countdown{margin-top:12px;font-size:12px;color:var(--mute);text-align:center}
+/* 体检进度条 */
+.setupCard .score{display:flex;align-items:center;gap:10px;margin:14px 0 12px}
+.setupCard .score .bar{flex:1;height:6px;border-radius:99px;background:var(--xm-100);overflow:hidden}
+.setupCard .score .bar i{display:block;height:100%;width:0;border-radius:99px;
+  background:linear-gradient(90deg,var(--xm-400),var(--xm-600));transition:width .25s}
+.setupCard .score .txt{font-size:12px;color:var(--mute);white-space:nowrap;font-weight:600}
+.setupCard .score .txt b{color:var(--xm-600);font-weight:700}
+/* 体检清单 */
+.setupCard .probe{margin-top:4px;display:flex;flex-direction:column;gap:6px}
+.setupCard .ck{display:flex;align-items:flex-start;gap:9px;padding:8px 11px;border-radius:9px;
+  background:var(--xm-25);border:1px solid var(--field-bd)}
+.setupCard .ck.ok{border-color:var(--acc-line)}
+.setupCard .ck.bad{background:var(--err-surface,rgba(240,68,56,.08));border-color:var(--err)}
+.setupCard .ck .ic{width:18px;height:18px;flex:0 0 18px;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;font-size:11px;font-weight:700;margin-top:1px}
+.setupCard .ck.ok .ic{background:var(--ok);color:#fff}
+.setupCard .ck.bad .ic{background:var(--err);color:#fff}
+.setupCard .ck .body{flex:1;min-width:0}
+.setupCard .ck .top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.setupCard .ck .name{font-size:12.5px;color:var(--ink);font-weight:600}
+.setupCard .ck .tag{font-size:10px;padding:1px 6px;border-radius:99px;background:var(--xm-100);color:var(--acc-deep)}
+.setupCard .ck .tag.opt{background:var(--field);color:var(--mute)}
+.setupCard .ck .det{font-size:11.5px;color:var(--mute);line-height:1.5;margin-top:2px;word-break:break-all}
+.setupCard .ck.bad .fix{font-size:11px;color:var(--acc-deep);margin-top:3px}
+.setupCard .countdown{margin-top:10px;font-size:12px;color:var(--mute);text-align:center}
+html[data-theme="dark"] #setupGate{background:rgba(0,0,0,.62)}
+html[data-theme="dark"] .setupCard .cardHd{background:linear-gradient(135deg,var(--xm-50),var(--xm-75))}
 </style>
 <script>try{if(localStorage.getItem('telaUI.theme.v1')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head>
 <body>
 <div id="setupGate">
   <div class="setupCard">
-    <h2>定位 tela 引擎</h2>
-    <p class="sub" id="setupSub">首次使用需要告诉这个界面你的 tela 装在哪里。填写 tela 根文件夹（含 tela.exe），以及模型权重所在目录（官方包不带模型，需另行准备）；两项全部检测通过后才能进入。</p>
-    <label for="setupRoot">tela 根文件夹</label>
-    <input id="setupRoot" type="text" placeholder="例如 D://tela" autocomplete="off" spellcheck="false">
-    <label for="setupModels">模型文件夹（可留空，自动探测）</label>
-    <input id="setupModels" type="text" placeholder="例如 D://tela//models 或 C://Users//你//.tela//models" autocomplete="off" spellcheck="false">
-    <div class="probe" id="setupProbe">等待检测…</div>
-    <div class="detected" id="setupDetected" style="display:none"></div>
-    <div class="acts">
-      <button id="setupSkip" type="button">关闭</button>
-      <button id="setupCheck" type="button" class="primary">检测并进入</button>
+    <div class="cardHd">
+      <div class="row"><div class="mark">◈</div><h2>环境体检 · 定位 tela</h2></div>
+      <p class="sub" id="setupSub">首次使用需要告诉这个界面你的 tela 装在哪里。填写 tela 根文件夹（含 tela.exe），以及模型权重所在目录（官方包不带模型，需另行准备）；全部必需项通过后才能进入。</p>
     </div>
-    <div class="countdown" id="setupCountdown" style="display:none"></div>
-    <div class="hint" id="setupHint">等待输入 tela 根目录…</div>
+    <div class="cardBd">
+      <div class="fld">
+        <label for="setupRoot">tela 根文件夹</label>
+        <input id="setupRoot" type="text" placeholder="例如 D://tela" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="fld">
+        <label for="setupModels">模型文件夹（可留空，自动探测）</label>
+        <input id="setupModels" type="text" placeholder="例如 D://tela//models 或 C://Users//你//.tela//models" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="detected" id="setupDetected" style="display:none"></div>
+      <div class="score" id="setupScore"><div class="bar"><i></i></div><div class="txt">检测中…</div></div>
+      <div class="probe" id="setupProbe"></div>
+      <div class="acts">
+        <button id="setupSkip" type="button">关闭</button>
+        <button id="setupCheck" type="button" class="primary">检测并进入</button>
+      </div>
+      <div class="countdown" id="setupCountdown" style="display:none"></div>
+      <div class="hint" id="setupHint">等待输入 tela 根目录…</div>
+    </div>
   </div>
 </div>
 
@@ -2019,10 +2059,10 @@ async function openSetup(){
       cdEl.textContent=left+' 秒后自动关闭，也可点「关闭」立即进入';
     },1000);
   }else{
-    sub.textContent='首次使用需要告诉这个界面你的 tela 装在哪里。填写 tela 根文件夹（含 tela.exe），以及模型权重所在目录（官方包不带模型，需另行准备）；两项全部检测通过后才能进入。';
+    sub.textContent='首次使用需要告诉这个界面你的 tela 装在哪里。下面会体检 tela 本体及全部前置（显卡/驱动、模型、ffmpeg 等）；全部必需项通过后才能进入。';
     skipBtn.style.display='none';               // 初始化强制，不允许跳过
     cdEl.style.display='none';
-    hint.className='hint';hint.textContent='输入路径后会自动检测，显示是否可用；全部通过后点「检测并进入」。';
+    hint.className='hint';hint.textContent='输入路径后会自动体检，必需项全部通过时「检测并进入」才会亮起。';
   }
   if(st&&st.detected){
     det.style.display='block';
@@ -2032,39 +2072,39 @@ async function openSetup(){
   // 预填当前配置（后期）或探测结果（初始化）
   root.value=(st&&(st.root||st.detected))||'';
   models.value=(st&&st.models_dir)?st.models_dir:'';
+  const scoreEl=$('setupScore'),scoreBar=scoreEl.querySelector('.bar i'),scoreTxt=scoreEl.querySelector('.txt');
   let probing=false,lastKey='',usable=false,probeGen=0,lastHtml='',inputTimer=null;
-  function setProbe(html){
-    if(html===lastHtml)return;                 // 结果没变就不碰 DOM，杜绝闪烁
-    lastHtml=html;probeEl.innerHTML=html;
+  function setProbe(html,pass,total){
+    if(html!==lastHtml){lastHtml=html;probeEl.innerHTML=html;}
+    const pct=total?Math.round(pass/total*100):0;
+    scoreBar.style.width=pct+'%';
+    scoreTxt.innerHTML=total?('体检 <b>'+pass+'/'+total+'</b> 通过'):'检测中…';
   }
   async function probeNow(silent){
     const gen=++probeGen,rv=root.value.trim(),mv=models.value.trim();
     const key=rv+'|'+mv;
     if(probing&&key===lastKey)return;
     probing=true;lastKey=key;
-    if(!rv){setProbe('<span class="warn">请先填写 tela 根文件夹</span>');usable=false;goBtn.disabled=true;probing=false;return;}
-    if(!silent)setProbe('<span class="warn">检测中…</span>');  // 静默轮询不显示"检测中"
+    if(!rv){setProbe('<div class="ck bad"><div class="ic">!</div><div class="body"><div class="top"><span class="name">请先填写 tela 根文件夹</span></div></div></div>',0,0);usable=false;goBtn.disabled=true;probing=false;return;}
+    if(!silent)setProbe('',0,0);                 // 静默轮询不重绘，杜绝闪烁
     try{
-      const j=await fetchJson('/api/probe?root='+encodeURIComponent(rv)+'&models_dir='+encodeURIComponent(mv),4000);
+      const j=await fetchJson('/api/probe?root='+encodeURIComponent(rv)+'&models_dir='+encodeURIComponent(mv),8000);
       if(gen!==probeGen)return;                  // 忽略过期结果
-      usable=!!(j&&j.exe_ok&&j.models_ok);       // 全部通过才放行
+      const checks=(j&&j.checks)||[];
+      usable=!!(j&&j.required_ok);
       goBtn.disabled=!usable;
-      const exeLine=j&&j.exe_ok
-        ? '<div class="ok">✓ tela.exe 可用　'+escHtml(j.exe)+'</div>'
-        : '<div class="err">✗ 未找到 tela.exe（已查 根目录 / bin / v047/bin）</div>';
-      let mdLine;
-      if(j&&j.models_ok){
-        mdLine='<div class="ok">✓ 模型目录可用　'+escHtml(j.models_dir)+'（'+j.model_count+' 个权重文件）</div>';
-      }else if(j&&j.models_explicit){
-        mdLine='<div class="err">✗ 模型目录不存在　'+escHtml(j.models_dir)+'</div>';
-      }else{
-        mdLine='<div class="warn">⚠ 未找到模型目录，可留空自动探测或手动指定</div>';
-      }
-      setProbe(exeLine+mdLine);
+      const rows=checks.map(c=>{
+        const req=c.required?'<span class="tag">必需</span>':'<span class="tag opt">可选</span>';
+        const fix=(!c.ok&&c.fix)?'<div class="fix">↳ '+escHtml(c.fix)+'</div>':'';
+        return '<div class="ck '+(c.ok?'ok':'bad')+'"><div class="ic">'+(c.ok?'✓':'!')+'</div>'+
+          '<div class="body"><div class="top"><span class="name">'+escHtml(c.label)+'</span>'+req+'</div>'+
+          '<div class="det">'+escHtml(c.detail)+'</div>'+fix+'</div></div>';
+      }).join('');
+      setProbe(rows,checks.filter(c=>c.ok).length,checks.length);
     }catch(e){
       if(gen!==probeGen)return;
       usable=false;goBtn.disabled=true;
-      setProbe('<span class="err">检测请求失败：'+escHtml(e.message)+'</span>');
+      setProbe('<div class="ck bad"><div class="ic">!</div><div class="body"><div class="top"><span class="name">检测请求失败</span></div><div class="det">'+escHtml(e.message)+'</div></div></div>',0,0);
     }finally{probing=false;}
   }
   function onInput(){clearTimeout(inputTimer);inputTimer=setTimeout(()=>probeNow(false),250);}
@@ -2074,7 +2114,7 @@ async function openSetup(){
   async function check(){
     const v=root.value.trim();
     if(!v){hint.className='hint err';hint.textContent='请先填写 tela 根文件夹';return;}
-    if(!usable){await probeNow(false);if(!usable){hint.className='hint err';hint.textContent='tela.exe 与模型目录需全部通过，请检查路径';return;}}
+    if(!usable){await probeNow(false);if(!usable){hint.className='hint err';hint.textContent='还有必需项未通过，请按上方体检清单处理';return;}}
     hint.className='hint';hint.textContent='保存中…';
     try{
       const r=await fetch('/api/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({root:v,models_dir:models.value.trim()})});
