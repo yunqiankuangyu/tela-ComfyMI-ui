@@ -68,27 +68,32 @@ def probe_tela(root):
 _DOCTOR_CACHE = {"key": "", "t": 0.0, "data": None}
 
 def doctor_probe(exe, models_dir):
-    """调用 tela doctor --json 获取官方体检；带 3 秒缓存，避免引导页轮询反复启动进程"""
+    """调用 tela doctor --json 获取官方体检；仅缓存成功结果，失败立即重试不缓存"""
     global _DOCTOR_CACHE
     key = (exe or "") + "|" + (models_dir or "")
     now = time.time()
-    if _DOCTOR_CACHE["key"] == key and now - _DOCTOR_CACHE["t"] < 3.0:
+    if _DOCTOR_CACHE["key"] == key and now - _DOCTOR_CACHE["t"] < 3.0 and _DOCTOR_CACHE["data"]:
         return _DOCTOR_CACHE["data"]
     data = None
     if exe and os.path.isfile(exe):
         cmd = [exe, "doctor", "--json"]
         if models_dir and os.path.isdir(models_dir):
             cmd += ["--models", models_dir]
-        try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=15,
-                               creationflags=0x08000000)
-            txt = (r.stdout or "").strip()
-            i = txt.find("{")
-            if i >= 0:
-                data = json.loads(txt[i:])
-        except Exception:
-            data = None
-    _DOCTOR_CACHE = {"key": key, "t": now, "data": data}
+        for attempt in range(2):                 # 瞬时失败立即重试一次
+            try:
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=15,
+                                   creationflags=0x08000000)
+                txt = (r.stdout or "").strip()
+                i = txt.find("{")
+                if i >= 0:
+                    obj = json.loads(txt[i:])
+                    if isinstance(obj, dict) and obj.get("gpu"):
+                        data = obj
+                        break
+            except Exception:
+                pass
+    if data:                                     # 只缓存成功结果，失败不写缓存
+        _DOCTOR_CACHE = {"key": key, "t": now, "data": data}
     return data
 
 def _find_ffmpeg(exe):
@@ -132,6 +137,7 @@ def probe_status(root, models_dir):
                 break
     doc = doctor_probe(exe, md if models_ok else "")
     doc = doc if isinstance(doc, dict) else {}
+    doctor_ok = bool(doc.get("gpu"))
     gpu = doc.get("gpu") or {}
     host = doc.get("host") or {}
     build = doc.get("build") or {}
@@ -146,14 +152,14 @@ def probe_status(root, models_dir):
     ffprobe_ok = bool(media.get("ffprobe")) if media else bool(fpaths[1])
     checks = [
         {"id": "exe", "label": "tela 引擎本体", "ok": exe_ok, "required": True,
-         "detail": ("v%s (abi v%s) · %s" % (doc.get("version", "?"), doc.get("abi_version", "?"), exe)) if exe_ok else "未找到 tela.exe（已查 根目录 / bin / v047/bin）",
+         "detail": (("v%s (abi v%s) · %s" % (doc.get("version", "?"), doc.get("abi_version", "?"), exe)) if doctor_ok else ("已定位 · "+exe+"（体检中…）")) if exe_ok else "未找到 tela.exe（已查 根目录 / bin / v047/bin）",
          "fix": "在上方填写 tela 安装根目录"},
         {"id": "gpu", "label": "NVIDIA 显卡 / 驱动", "ok": gpu_ok, "required": True,
          "detail": ("%s (sm_%s) · 驱动 %d.%d · CUDA %d.%d · %.1f/%.1f GiB" % (
              gpu.get("name", "?"), gpu.get("cc", "?"),
              gpu.get("driver_version", 0) // 1000, (gpu.get("driver_version", 0) % 1000) // 10,
              gpu.get("runtime_version", 0) // 1000, (gpu.get("runtime_version", 0) % 1000) // 10,
-             gpu.get("vram_free_mb", 0) / 1024.0, gpu.get("vram_total_mb", 0) / 1024.0)) if gpu else "未获取 GPU 信息（需定位 tela.exe）",
+             gpu.get("vram_free_mb", 0) / 1024.0, gpu.get("vram_total_mb", 0) / 1024.0)) if gpu else ("体检进程暂未就绪，正在重试…" if exe_ok else "未获取 GPU 信息（需定位 tela.exe）"),
          "fix": "需 NVIDIA 显卡与 CUDA 12.8+ 驱动（R580+）"},
         {"id": "models", "label": "模型权重目录", "ok": models_ok and model_count > 0, "required": True,
          "detail": ("%s · %d 个权重文件" % (md, model_count)) if models_ok else "未找到模型目录",
@@ -167,16 +173,16 @@ def probe_status(root, models_dir):
         {"id": "assets", "label": "预设资源", "ok": bool(assets.get("presets")), "required": False,
          "detail": ("%d 个预设 · %s" % (len(assets.get("presets") or []), assets.get("default_preset", ""))) if assets.get("presets") else "未获取",
          "fix": "检查 tela 安装目录下的 presets/"},
-        {"id": "host", "label": "主机内存", "ok": bool(host.get("allow_pin", True)), "required": False,
+        {"id": "host", "label": "主机内存", "ok": bool(host and host.get("allow_pin", True)), "required": False,
          "detail": ("%.1f / %.1f GiB 可用" % (host.get("ram_avail_mb", 0) / 1024.0, host.get("ram_total_mb", 0) / 1024.0)) if host else "未获取",
          "fix": "内存不足时可调小 --vram-budget / --ram-budget"},
         {"id": "build", "label": "引擎构建", "ok": bool(build.get("cuda_architectures")), "required": False,
          "detail": ("CUDA %s · 架构 %s" % (build.get("cuda_toolkit", "?"), build.get("cuda_architectures", "?"))) if build else "未获取",
          "fix": ""},
     ]
-    required_ok = all(c["ok"] for c in checks if c["required"])
+    required_ok = doctor_ok and all(c["ok"] for c in checks if c["required"])
     return {
-        "root": root, "root_exists": root_exists,
+        "root": root, "root_exists": root_exists, "doctor_ok": doctor_ok,
         "exe": exe, "exe_ok": exe_ok, "version": doc.get("version", ""),
         "models_dir": md, "models_ok": models_ok, "models_explicit": md_explicit,
         "model_count": model_count,

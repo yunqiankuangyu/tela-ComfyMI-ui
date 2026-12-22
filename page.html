@@ -2048,9 +2048,9 @@ async function openSetup(){
   stopSetupPoll();stopSetupCountdown();
   gate.classList.add('show');                   // 每次启动都弹引导层
   if(ready)startApp();                          // 后期：主界面在后台照常就绪
-  let cdStarted=false;
+  let cdStarted=false,heldByMissing=false;
   function startCd(){
-    if(setupCdTimer||cdStarted)return;          // 只起一次；停驻后不自动重启
+    if(setupCdTimer)return;
     cdStarted=true;
     let left=10;
     cdEl.style.display='block';
@@ -2116,13 +2116,20 @@ async function openSetup(){
       setProbe(rows,checks.filter(c=>c.ok).length,checks.length);
       if(ready){
         if(usable){                             // 必需项全过 → 起 10 秒倒计时（仅一次）
-          if(!cdStarted){
+          if(!cdStarted&&!heldByMissing){
             hint.className='hint ok';hint.textContent='全部必需项通过，10 秒后自动进入。';
             startCd();
+          }else if(!setupCdTimer&&!heldByMissing){
+            hint.className='hint ok';hint.textContent='全部必需项通过，10 秒后自动进入。';
+            startCd();                          // 体检恢复后重新计时
           }else if(!setupCdTimer){
             hint.className='hint ok';hint.textContent='必需项已补齐，可点「检测并进入」或「关闭」继续。';
           }
+        }else if(j&&j.doctor_ok===false){
+          stopSetupCountdown();cdEl.style.display='none';
+          hint.className='hint';hint.textContent='体检进程暂未就绪，正在重试…';   // 不误报缺项、不停驻
         }else{
+          heldByMissing=true;
           const missing=checks.filter(c=>c.required&&!c.ok).map(c=>c.label).join('、');
           holdCd('缺少必需项：'+missing+'。已停止自动关闭，请按上方清单补齐后手动进入。');
         }
