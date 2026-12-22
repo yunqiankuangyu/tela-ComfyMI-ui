@@ -708,13 +708,24 @@ def build_cmd(req):
                       "--lora", LORA_TURBO + ":" + turbo + lora_tail]
     if lora_mode in ("pika", "both"):
         lora_args = ["--lora", LORA_PIKA + ":1.0" + lora_tail] + lora_args
-    # 独立 LoRA 加载器：path:strength，路径不存在就静默跳过。
+    # 独立 LoRA 加载器：path:strength。
+    # 裸文件名（不带目录）先解析到 models/loras/——引擎 --models 的 LoRA 目录，与 LORA_PIKA 同路；
+    # 解析不到就明确报错，绝不静默跳过：静默跳过会让出片悄悄变成"无 LoRA"，
+    # 6 步欠去噪、画面泛灰泛紫（2026-12-23 实翻车案例）。
     # int4 权重下所有 LoRA（含用户自己加的加速 LoRA）都必须 :branch 挂载，否则引擎加载失败。
+    _missing = []
     for ent in (req.get("loras") or []):
         if not isinstance(ent, dict):
             continue
         lp = str(ent.get("path") or "").strip()
-        if not lp or not os.path.exists(lp):
+        if not lp:
+            continue
+        if not (("\\" in lp) or ("/" in lp) or (len(lp) > 1 and lp[1] == ":")):
+            cand = os.path.join(MODELS_DIR, "loras", lp)
+            if os.path.exists(cand):
+                lp = cand
+        if not os.path.exists(lp):
+            _missing.append(lp)
             continue
         st = str(ent.get("strength") or "1.0").strip()
         spec = ascii_path(lp)
@@ -723,6 +734,8 @@ def build_cmd(req):
         if lora_tail:
             spec += lora_tail
         lora_args += ["--lora", spec]
+    if _missing:
+        raise ValueError("LoRA 文件不存在：" + "、".join(_missing) + "（核对路径，或删掉该 LoRA 行再出片）")
 
     a = [TELA_EXE, "render",
          "--models", MODELS_DIR,
@@ -1586,8 +1599,11 @@ class H(BaseHTTPRequestHandler):
                 mp = parse_mp(size) if size and size != "auto" else None
                 _lm = (req.get("lora_mode") or "pika").strip().lower()
                 _ltag = {"none": "无 LoRA", "pika": "pika", "mystic": "Mystic", "both": "pika+Mystic"}.get(_lm, "pika")
+                _nl = len([x for x in (req.get("loras") or []) if isinstance(x, dict) and str(x.get("path") or "").strip()])
+                if _nl:   # 显式 LoRA 行也要进 label，别再谎报"无 LoRA"
+                    _ltag = ("LoRA×%d" % _nl) if _lm == "none" else (_ltag + " + LoRA×%d" % _nl)
                 if is_image:
-                    _ltag = "H3 Image" + (" + LoRA" if (req.get("loras") or []) else "")
+                    _ltag = "H3 Image" + (" + LoRA×%d" % _nl if _nl else "")
                 label = ("单张 · %s · seed %s · %s" % (size or "auto", req.get("seed") or 42, _ltag)) if is_image else ("%s 帧 · %s · seed %s · %s" % (frames or "auto", size or "auto", req.get("seed") or 42, _ltag))
                 logf = os.path.join(JOBS_DIR, jid + ".log")
                 with LOCK:

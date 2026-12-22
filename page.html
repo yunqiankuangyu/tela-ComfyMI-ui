@@ -777,7 +777,8 @@ function addLoraRow(data){
   const del=document.createElement('button');del.type='button';del.className='lora-del';del.textContent='×';del.title='移除这个 LoRA';
   del.onclick=()=>{row.remove();saveDraftSoon();const ln=nodes.find(n=>n.type==='lora');if(ln){autoFit(ln);drawWires();}};
   row.appendChild(wrap);row.appendChild(s);row.appendChild(del);box.appendChild(row);
-  if(data){p.value=data.path||'';s.value=data.strength||'1.0';}
+  if(data){setPathValue(p,data.path||'');s.value=data.strength||'1.0';}
+  bindPathInput(p);   // LoRA 行也走 pathValue：显示文件名、data-full 存全路径，提交/草稿读全路径
   const ln=nodes.find(n=>n.type==='lora');if(ln){autoFit(ln);drawWires();}
 }
 function renderLoraHist(inp,box){
@@ -1592,7 +1593,8 @@ function collectMode(){
   const loras=[];const ln=nodes.find(n=>n.type==='lora');
   if(ln)ln.el.querySelectorAll('.lora-row').forEach(row=>{
     const p=row.querySelector('.lora-path'),s=row.querySelector('.lora-strength');
-    if(p&&p.value.trim())loras.push({path:p.value.trim(),strength:(s&&s.value.trim())||'1.0'});
+    const pv=p?pathValue(p).trim():'';   // 草稿要存 data-full 全路径，不能只存显示态文件名
+    if(pv)loras.push({path:pv,strength:(s&&s.value.trim())||'1.0'});
   });
   return {prompt:($('prompt')?$('prompt').value:''),
     media:S.media.map(m=>({path:m.path,name:m.name,kind:m.kind,url:m.url,size:m.size,w:m.w,h:m.h,ar:m.ar,thumb:m.thumb})),param,extra,loras,
@@ -1798,8 +1800,8 @@ $('go').onclick=async()=>{
   const loras=[];const ln=nodes.find(n=>n.type==='lora');
   if(ln)ln.el.querySelectorAll('.lora-row').forEach(row=>{
     const p=row.querySelector('.lora-path'),s=row.querySelector('.lora-strength');
-    if(p&&p.value.trim())loras.push({path:p.value.trim(),strength:(s&&s.value.trim())||'1.0'});
-    if(p&&p.value.trim())pushCkptHist(curPreset(),p.value.trim(),'lora');
+    const pv=p?pathValue(p).trim():'';   // 提交要 data-full 全路径（显示态只有文件名）
+    if(pv){loras.push({path:pv,strength:(s&&s.value.trim())||'1.0'});pushCkptHist(curPreset(),pv,'lora');}
   });
   const refSize=q('refsize')?q('refsize').value:(isImage?'orig':'0.92mp');
   const refs=[];for(const m of S.media)refs.push({path:m.path,kind:m.kind,size:await refSizeValue(m,refSize)});
