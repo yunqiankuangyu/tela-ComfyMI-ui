@@ -561,6 +561,64 @@ def history_stats():
     return recs
 
 
+PHASE_NAMES = ("加载模型", "编码", "正在生成", "VAE 解码", "完成")
+
+def parse_phase(lines, status, elapsed, est):
+    """从 tela 日志解析阶段：加载模型 → 编码 → 正在生成 → VAE 解码 → 完成。
+    返回 {idx, name, detail, pct}；没有逐 step 日志，DiT 阶段按历史时长估算推进进度条。"""
+    if status == "done":
+        return {"idx": 4, "name": PHASE_NAMES[4], "detail": "成片已就绪", "pct": 100}
+    if status == "error":
+        return {"idx": -1, "name": "失败", "detail": "见日志", "pct": 100}
+    idx, detail = -1, ""
+    for raw in (lines or []):
+        s = str(raw).strip()
+        low = s.lower()
+        if not s:
+            continue
+        # 加载模型：逐行点名 checkpoint / text_encoder / vae / lora
+        if low.startswith("model "):
+            idx = max(idx, 0)
+            key = s.split("=", 1)[0][6:].strip()
+            val = os.path.basename(s.split("=", 1)[1].split(" [")[0]) if "=" in s else ""
+            detail = ("加载 " + key + " · " + val) if val else ("加载 " + key)
+        elif "ready in" in low or low.startswith("dit_load ") or low.startswith("weights "):
+            idx = max(idx, 0)
+            if "ready in" in low:
+                detail = "主权重装载完成 · 准备生成"
+            elif low.startswith("weights "):
+                detail = "主权重已载入显存 · " + s[:70]
+        elif low.startswith(("text_encoder ", "text_weights ", "text_w4a8 ", "codecs released text_encoder",
+                             "schedule ", "pdd active config", "pdd loaded PDD head bank",
+                             "cache prompt=", "lora_branch ")):
+            idx = max(idx, 1)
+            if low.startswith("text_encoder "):
+                detail = "文本编码器介入 · " + s
+            elif low.startswith("text_weights ") or low.startswith("text_w4a8 "):
+                detail = "文本权重映射 · " + s.split(" ", 1)[1][:60]
+            elif low.startswith("lora_branch "):
+                detail = "LoRA 分支挂载"
+            elif low.startswith("codecs released text_encoder"):
+                detail = "提示词编码完成"
+        elif low.startswith(("dit_stream ", "sample ", "step ")):
+            idx = max(idx, 2)
+            detail = "DiT 扩散采样 · " + s[:70]
+        elif low.startswith(("decode ", "image_vae loaded", "video_vae loaded", "audio_vae loaded")):
+            idx = max(idx, 3)
+            detail = "VAE 解码 · " + s[:70]
+        elif low.startswith(("clip i=", "stages ", "render · ", "[tela:perf]", "成片已生成")):
+            idx = max(idx, 4)
+            detail = "成片输出中"
+    if idx < 0:
+        idx, detail = 0, "启动引擎…"
+    pct = (8, 22, 40, 88, 98)[idx] if idx < 4 else 98
+    if idx == 2:
+        # DiT 采样占整段任务大头：用历史估算时长推动进度条缓慢前进，封顶 85%
+        total = (est[0] if isinstance(est, (list, tuple)) and est else None) or 0
+        if total > 0:
+            pct = 40 + int(min(1.0, max(0.0, (elapsed or 0) / total)) * 45)
+    return {"idx": idx, "name": PHASE_NAMES[idx], "detail": detail, "pct": pct}
+
 def estimate_seconds(frames, mp):
     """按历史同规格估算总时长，返回 (est, lo, hi)"""
     recs = history_stats()
@@ -1425,6 +1483,7 @@ class H(BaseHTTPRequestHandler):
                     d["elapsed"] = ((JOB.get("ended") or time.time()) - JOB["started"]) if JOB.get("started") else 0
                     d.pop("pid", None)
                 d["est"] = estimate_seconds(JOB.get("frames"), JOB.get("mp"))
+                d["phase"] = parse_phase(d["lines"], d["status"], d["elapsed"], d["est"])
                 d["html_ver"] = html_ver()
                 d["image_mode"] = True
                 if d["status"] == "idle" and tela_running():
