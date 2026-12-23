@@ -1981,8 +1981,16 @@ function renderTime(){
   const ph=j.phase||null;
   const pct=ph?Math.min(100,ph.pct||0):(j.status==='done'?100:(j.est&&el?Math.min(95,Math.round(el*100/j.est[0])):0));
   setW($('pBar'),pct);
+  /* 只显示中文状态；即使后端尚未重启返回英文日志，也在前端归一，仅保留模型名/文件名 */
+  let det='';
+  if(ph){
+    const d=String(ph.detail||'').toLowerCase();
+    if(ph.idx===0){const m=String(ph.detail||'').match(/([\w.-]+\.safetensors)/i);det=m?('加载 '+m[1]):'主权重';}
+    else if(ph.idx===1)det='文本编码器';
+    else if(ph.idx===3)det=d.includes('video_vae')?'视频 VAE':(d.includes('audio_vae')?'音频 VAE':'图像 VAE');
+  }
   const roundTag=(ROUND.total>1&&ROUND.cur>=0)?(' · 第'+(ROUND.cur+1)+'/'+ROUND.total+'次'):'';
-  const title=ph&&live?(ph.name+roundTag+(ph.detail?(' · '+ph.detail):'')):stName;
+  const title=ph&&live?(ph.name+roundTag+(det?(' · '+det):'')):stName;
   setTxt($('pTitle'),title);
   setTxt($('pEst'),live&&j.est&&j.est[0]?('还需 '+fmt(Math.max(0,j.est[0]-el))):'');
 }
