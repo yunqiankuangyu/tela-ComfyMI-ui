@@ -557,10 +557,40 @@ let JOB={status:'idle',lines:[]},curId=null;
 /* 重复轮次状态：一轮一个 job，按 batch 归组，输出节点与成片抽屉共用 */
 let ROUND={batch:'',total:1,cur:-1,items:[],view:0,stop:false,btnSig:'',shownSig:''};
 const ROUND_KEY='telaUI.round.v1';   // 轮次结果落盘：页面刷新/热更新后仍能切换查看刚才的 N 次成片
+const BATCH_KEY='telaUI.batchreq.v1'; // 批次参数落盘：刷新后自动续跑剩余轮次，不被发版/热更新掐断
+let _batchRunning=false,_batchSyncAt=0;
 function saveRoundState(){try{localStorage.setItem(ROUND_KEY,JSON.stringify({batch:ROUND.batch,total:ROUND.total,items:ROUND.items,view:ROUND.view}));}catch(e){}}
 function loadRoundState(){try{const d=JSON.parse(localStorage.getItem(ROUND_KEY)||'null');
   if(d&&d.total>1&&Array.isArray(d.items))ROUND={batch:d.batch||'',total:d.total,cur:-1,items:d.items,view:d.view||0,stop:false,btnSig:'',shownSig:''};
 }catch(e){}}
+function saveBatchReq(ctx){try{localStorage.setItem(BATCH_KEY,JSON.stringify(ctx));}catch(e){}}
+function loadBatchReq(){try{return JSON.parse(localStorage.getItem(BATCH_KEY)||'null');}catch(e){return null;}}
+/* 从 /api/outputs 按 batch 回填本批次已生成的成片：哪怕热更新正好卡在出片与 showRound 之间也不会丢图 */
+async function syncBatchFromOutputs(){
+  if(ROUND.total<=1||!ROUND.batch||ROUND.items.every(Boolean))return;
+  const now=Date.now();if(now-_batchSyncAt<2000)return;_batchSyncAt=now;
+  try{const j=await fetchJson('/api/outputs',3500);
+    let changed=false;
+    for(const it of (j.items||[])){
+      if(it.batch!==ROUND.batch)continue;
+      const r=parseInt(it.round,10);if(!(r>=1&&r<=ROUND.total))continue;
+      if(!ROUND.items[r-1]){ROUND.items[r-1]=it;changed=true;}
+    }
+    if(changed){saveRoundState();renderRoundBtns();showRound(ROUND.view);}
+  }catch(e){}
+}
+/* 刷新/热更新后续跑未完成批次（仅当后端空闲时；后端忙则等 poll 检测到 done 再续） */
+async function resumeBatch(){
+  if(_batchRunning||ROUND.total<=1||!ROUND.batch||ROUND.items.every(Boolean))return;
+  const ctx=loadBatchReq();if(!ctx||ctx.batch!==ROUND.batch||ctx.rounds!==ROUND.total)return;
+  try{const s=await fetchJson('/api/status',3500);
+    if(s.status==='loading'||s.status==='running'||s.external)return;
+  }catch(e){return;}
+  await syncBatchFromOutputs();
+  if(ROUND.items.every(Boolean)){try{localStorage.removeItem(BATCH_KEY);}catch(e){}return;}
+  ROUND.stop=false;ROUND.cur=-1;
+  runBatch(ctx);
+}
 function msg(t,err){const m=$('msg');m.innerHTML=err?'<span class="err">'+t+'</span>':t;m.classList.add('show');clearTimeout(msg._t);msg._t=setTimeout(()=>m.classList.remove('show'),3500);}
 function fail(t){msg(t,true);}
 
@@ -1884,40 +1914,53 @@ $('go').onclick=async()=>{
   const dn=nodes.find(n=>n.type==='dither');
   const dMode=dn&&dn.el.querySelector('#ditherMode'),dKind=dn&&dn.el.querySelector('#ditherKind');
   const dither=isImage&&dMode&&dMode.value!=='off'?{amount:parseInt(dMode.value,10)||0,kind:dKind?dKind.value:'random'}:null;
-  const usedSeeds=[];
-  for(let r=1;r<=repeatN;r++){
-    if(ROUND.stop)break;
-    /* 每轮独立摇种子：随机模式下绝不复用上一轮种子 */
-    let seed=baseSeed;
-    if(seedAfter==='random'){do{seed=rollSeed();}while(usedSeeds.includes(seed));usedSeeds.push(seed);}
-    else if(seedAfter==='inc'||seedAfter==='dec'){const sv=parseInt(baseSeed,10);if(isFinite(sv))seed=String(Math.max(0,sv+(seedAfter==='inc'?r-1:-(r-1))));}
-    if(seedEl&&seedEl.value!==seed)seedEl.value=seed;
-    ROUND.cur=r-1;ROUND.view=r-1;
-    showRound(r-1);
-    const body={prompt,refs,dither,
-      size:sizeValue(par),frames:isImage?'1':(still?'1':(q('frames')?q('frames').value:'73')),
-      seed,audio:isImage?'none':(q('audio')?q('audio').value:'none'),ckpt,
-      refsize:refSize,batch,round:r,rounds:repeatN,
-      lora_mode:'none',mystic:'0.35',turbo:'1.0',
-      mode:isImage?'image':'video',loras,
-      upscale:false,sheet:false,extra,adv_mode:'normal',first_frame:S.ff?S.ff.path:'',last_frame:S.lf?S.lf.path:'',
-      adv_guide:'',adv_face:'',canvas:'',mask:'',gpu_limit:'off',refmod:''};
-    try{
-      const resp=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      const j=await resp.json();if(j.err){fail(j.err);break;}
-      curId=j.job;msg(repeatN>1?('已提交 第 '+r+'/'+repeatN+' 次 · '+j.job):('已提交 '+j.job));
-      const done=await waitJobDone(j.job);
-      if(done&&done.status==='done'&&done.media&&done.media.length){
-        ROUND.items[r-1]=done.media[0];
-        showRound(r-1);
-        if($('galDrop')&&$('galDrop').classList.contains('open'))setTimeout(loadGallery,300);
-      }else if(done&&done.status==='error'){fail('第 '+r+' 次生成失败');break;}
-      else if(ROUND.stop)break;
-    }catch(e){fail('提交失败 '+e.message);break;}
+  const ctx={prompt,refs,dither,size:sizeValue(par),frames:isImage?'1':(still?'1':(q('frames')?q('frames').value:'73')),
+    audio:isImage?'none':(q('audio')?q('audio').value:'none'),ckpt,refsize:refSize,batch,rounds:repeatN,
+    isImage,extra,loras,seedAfter,baseSeed,seed:baseSeed,usedSeeds:[]};
+  saveBatchReq(ctx);
+  runBatch(ctx);
+};
+/* 串行执行批次：从第一个空位继续，已完成轮次跳过；刷新/热更新后由 resumeBatch 续跑 */
+async function runBatch(ctx){
+  if(_batchRunning)return;_batchRunning=true;
+  const par=paramNode(),seedEl=par&&par.el.querySelector('#seed');
+  const total=ctx.rounds||1;
+  try{
+    for(let r=1;r<=total;r++){
+      if(ROUND.stop)break;
+      if(ROUND.items[r-1])continue;   // 已完成的轮次（刷新前已出片）不再重跑
+      /* 每轮独立摇种子：随机模式下绝不复用上一轮种子 */
+      let seed=ctx.baseSeed;
+      if(ctx.seedAfter==='random'){do{seed=rollSeed();}while(ctx.usedSeeds.includes(seed));ctx.usedSeeds.push(seed);}
+      else if(ctx.seedAfter==='inc'||ctx.seedAfter==='dec'){const sv=parseInt(ctx.baseSeed,10);if(isFinite(sv))seed=String(Math.max(0,sv+(ctx.seedAfter==='inc'?r-1:-(r-1))));}
+      if(seedEl&&seedEl.value!==seed)seedEl.value=seed;
+      ROUND.cur=r-1;ROUND.view=r-1;
+      showRound(r-1);
+      const body={prompt:ctx.prompt,refs:ctx.refs,dither:ctx.dither,
+        size:ctx.size,frames:ctx.frames,seed,audio:ctx.audio,ckpt:ctx.ckpt,
+        refsize:ctx.refsize,batch:ctx.batch,round:r,rounds:total,
+        lora_mode:'none',mystic:'0.35',turbo:'1.0',
+        mode:ctx.isImage?'image':'video',loras:ctx.loras,
+        upscale:false,sheet:false,extra:ctx.extra,adv_mode:'normal',first_frame:S.ff?S.ff.path:'',last_frame:S.lf?S.lf.path:'',
+        adv_guide:'',adv_face:'',canvas:'',mask:'',gpu_limit:'off',refmod:''};
+      try{
+        const resp=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const j=await resp.json();if(j.err){fail(j.err);break;}
+        curId=j.job;msg(total>1?('已提交 第 '+r+'/'+total+' 次 · '+j.job):('已提交 '+j.job));
+        const done=await waitJobDone(j.job);
+        if(done&&done.status==='done'&&done.media&&done.media.length){
+          ROUND.items[r-1]=done.media[0];saveRoundState();showRound(r-1);
+          if($('galDrop')&&$('galDrop').classList.contains('open'))setTimeout(loadGallery,300);
+        }else if(done&&done.status==='error'){fail('第 '+r+' 次生成失败');break;}
+        else if(ROUND.stop)break;
+      }catch(e){fail('提交失败 '+e.message);break;}
+    }
+  }finally{
+    ROUND.cur=-1;saveRoundState();
+    if(ROUND.items.every(Boolean)){try{localStorage.removeItem(BATCH_KEY);}catch(e){}}
+    if(ctx.seedAfter!=='fixed')saveDraftSoon();
+    if(_reloadPending){_reloadPending=false;_reloading=false;hotReload();}
   }
-  ROUND.cur=-1;
-  if(seedAfter!=='fixed')saveDraftSoon();
-  if(_reloadPending){_reloadPending=false;_reloading=false;hotReload();}
 };
 $('stop').onclick=async()=>{ROUND.stop=true;const r=await fetch('/api/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});msg((await r.json()).msg||'已停止');};
 /* 快捷键：Ctrl+Enter 运行（提示词框里也能直接按）；Ctrl+. 停止（VS Code 停止调试同款；Esc 被灯箱/画廊占用） */
@@ -1963,10 +2006,12 @@ async function fetchJson(url,ms){
 /* page.html 热更新：后端 /api/status 带 html_ver，变了就先保草稿再自动刷新 */
 let _reloadPending=false;
 function hotReload(){
-  if(_reloading)return;_reloading=true;
   try{if(draftDirty||draftTimer)saveDraftNow({beacon:true});}catch(e){}
-  /* 正在跑 N 连批次时不刷新页面，否则 JS 循环被掐断、后续轮次全丢；等本批跑完再刷 */
-  if(ROUND.total>1&&ROUND.cur>=0){_reloadPending=true;try{setDraftState('页面已更新，本批生成结束后自动刷新','ok');}catch(e){}return;}
+  /* 批次未跑完时不刷新页面，否则 JS 循环被掐断、后续轮次全丢；等本批跑完再刷 */
+  if(ROUND.total>1&&(ROUND.cur>=0||_batchRunning||!ROUND.items.every(Boolean))){
+    _reloadPending=true;try{setDraftState('页面已更新，本批生成结束后自动刷新','ok');}catch(e){}return;
+  }
+  if(_reloading)return;_reloading=true;
   try{setDraftState('页面已更新，正在自动刷新…','ok');}catch(e){}
   setTimeout(()=>{try{location.reload();}catch(e){}},150);
 }
@@ -2006,8 +2051,8 @@ function updateLog(lines){
   log.scrollTop=stick?log.scrollHeight:st;
 }
 async function poll(){try{const j=await fetchJson('/api/status',3500);
-  /* 热更新：page.html 在磁盘上被改过 → 自动刷新页面（草稿先落盘） */
-  if(j.html_ver){if(!_htmlVer)_htmlVer=j.html_ver;else if(j.html_ver!==_htmlVer){_htmlVer=j.html_ver;hotReload();return;}}
+  /* 热更新：page.html 在磁盘上被改过 → 自动刷新页面（草稿先落盘）；批次未完时只挂起刷新，不 return 掉状态轮询 */
+  if(j.html_ver){if(!_htmlVer)_htmlVer=j.html_ver;else if(j.html_ver!==_htmlVer){_htmlVer=j.html_ver;hotReload();}}
   if(typeof j.image_mode==='boolean')SERVER_IMAGE_MODE=j.image_mode;
   const de=$('dot'),dc='dot '+j.status;if(de&&de.className!==dc)de.className=dc;
   _lastStat={status:j.status,elapsed:j.elapsed||0,est:j.est||null,phase:j.phase||null,at:Date.now()};
@@ -2032,6 +2077,11 @@ async function poll(){try{const j=await fetchJson('/api/status',3500);
       const info=$('outInfo');if(info)info.textContent='成片：'+m.name+'（'+(m.size/1048576).toFixed(1)+'MB）';
       if($('galDrop')&&$('galDrop').classList.contains('open'))setTimeout(loadGallery,300);
     }
+  }
+  /* 多轮批次：回填已有成片（含热更新卡在出片瞬间的那一张），后端空闲时自动续跑剩余轮次 */
+  if(ROUND.total>1&&!ROUND.items.every(Boolean)){
+    syncBatchFromOutputs();
+    if(!_batchRunning&&(j.status==='done'||j.status==='idle'||j.status==='error'))resumeBatch();
   }
 }catch(e){}}
 async function pollGpu(){try{const g=await fetchJson('/api/gpu',3500);
@@ -2199,6 +2249,7 @@ function startApp(){
   if(APP_STARTED)return;APP_STARTED=true;
   loadRoundState();
   boot();
+  resumeBatch();   // 刷新后若还有未完成轮次，自动续跑
   setInterval(renderTime,250);
   pollLoop();pollGpuLoop();loadJobsLoop();
 }
