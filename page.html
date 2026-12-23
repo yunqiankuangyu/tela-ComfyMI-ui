@@ -1806,7 +1806,8 @@ function layout(preset){
   if(savedView&&isFinite(savedView.x)&&isFinite(savedView.y)&&isFinite(savedView.k)){
     view.x=savedView.x;view.y=savedView.y;view.k=Math.min(ZOOM_MAX,Math.max(ZOOM_MIN,savedView.k));applyView();
   }else fitView();
-  restorePreview();   // 切画布/切模式重建输出节点后，把最近成片粘回去
+  ROUND.btnSig='';ROUND.shownSig='';_doneSig='';   // 输出节点被重建，UI 签名缓存必须失效
+  restorePreview();   // 切画布/切模式重建输出节点后，把最近成片与轮次按钮粘回去
 }
 function fitView(){if(!nodes.length)return;let a=1e9,b=1e9,c=-1e9,d=-1e9;
   nodes.filter(n=>n.el.style.display!=='none').forEach(n=>{a=Math.min(a,n.x);b=Math.min(b,n.y);c=Math.max(c,n.x+nodeW(n));d=Math.max(d,n.y+nodeH(n));});
@@ -1842,7 +1843,7 @@ function renderRoundBtns(){
   bar.classList.toggle('on',ROUND.total>1);
   if(ROUND.total<=1){bar.innerHTML='';return;}
   const sig=[ROUND.total,ROUND.view,ROUND.items.map(x=>x?1:0).join('')].join('|');
-  if(sig===ROUND.btnSig)return;ROUND.btnSig=sig;
+  if(sig===ROUND.btnSig&&bar.innerHTML)return;ROUND.btnSig=sig;
   bar.innerHTML='';
   for(let i=0;i<ROUND.total;i++){
     const b=document.createElement('button');b.type='button';
@@ -1857,7 +1858,7 @@ function showRound(i){
   if(!pv)return;
   if(m){
     const sig='r'+i+'|'+m.url+'|'+(m.size||0);
-    if(sig!==ROUND.shownSig){ROUND.shownSig=sig;pv.innerHTML='';const el=document.createElement(/\.(mp4|webm|mov|mkv)$/i.test(m.name||'')?'video':'img');
+    if(sig!==ROUND.shownSig||!pv.querySelector('img,video')){ROUND.shownSig=sig;pv.innerHTML='';const el=document.createElement(/\.(mp4|webm|mov|mkv)$/i.test(m.name||'')?'video':'img');
       el.src=m.url;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}pv.appendChild(el);}
     if(info)info.textContent='第 '+(i+1)+' 次成片：'+m.name+'（'+(m.size/1048576).toFixed(1)+'MB）';
   }else{
