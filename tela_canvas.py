@@ -700,7 +700,15 @@ def build_cmd(req):
     with open(prompt_file, "w", encoding="utf-8") as f:
         f.write(prompt + "\n")
 
-    outp = os.path.join(OUT_DIR, "ui_" + tag + (".png" if is_image else ".mp4"))
+    # 重复轮次：同一批次的成片带统一 batch 标记 + 轮次号，成片抽屉据此按「任务」分组
+    _batch = re.sub(r"[^A-Za-z0-9_-]", "", str(req.get("batch") or ""))[:32]
+    try:
+        _round = max(1, min(20, int(req.get("round") or 1)))
+        _rounds = max(1, min(20, int(req.get("rounds") or 1)))
+    except Exception:
+        _round, _rounds = 1, 1
+    _bsuf = ("_" + _batch + "_r%d" % _round) if (_batch and _rounds > 1) else ""
+    outp = os.path.join(OUT_DIR, "ui_" + tag + _bsuf + (".png" if is_image else ".mp4"))
 
     lora_args = []
     if lora_mode in ("mystic", "both"):
@@ -1500,10 +1508,13 @@ class H(BaseHTTPRequestHandler):
                 cand.sort(key=lambda t: -t[0])
                 for mt, fp, f in cand:
                     rel = os.path.relpath(fp, OUT_DIR).replace("\\", "/")
+                    m = re.match(r"^ui_(\d{8}_\d{6})_([A-Za-z0-9_-]+)_r(\d+)\.(png|mp4)$", f, re.I)
                     items.append({"name": rel, "url": "/out/" + urllib.parse.quote(rel),
                                   "kind": ("image" if f.lower().endswith(".png") else "video"),
-                                  "size": os.path.getsize(fp), "mtime": mt})
-                    if len(items) >= 40:
+                                  "size": os.path.getsize(fp), "mtime": mt,
+                                  "batch": (m.group(2) if m else ""),
+                                  "round": (int(m.group(3)) if m else 1)})
+                    if len(items) >= 80:
                         break
                 return self._send(200, json.dumps({"items": items}, ensure_ascii=False))
             if p.startswith("/thumb/"):
