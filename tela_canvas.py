@@ -571,46 +571,53 @@ def parse_phase(lines, status, elapsed, est):
     if status == "error":
         return {"idx": -1, "name": "失败", "detail": "见日志", "pct": 100}
     idx, detail = -1, ""
+    MODEL_CN = {"checkpoint": "主权重", "text_encoder": "文本编码器", "video_vae_decode": "视频 VAE",
+                "image_vae": "图像 VAE", "audio_vae": "音频 VAE", "lora": "LoRA"}
     for raw in (lines or []):
         s = str(raw).strip()
         low = s.lower()
         if not s:
             continue
-        # 加载模型：逐行点名 checkpoint / text_encoder / vae / lora
+        # 加载模型：逐行点名 checkpoint / text_encoder / vae / lora（只留中文名 + 模型文件名，不贴日志原文）
         if low.startswith("model "):
             idx = max(idx, 0)
             key = s.split("=", 1)[0][6:].strip()
             val = os.path.basename(s.split("=", 1)[1].split(" [")[0]) if "=" in s else ""
-            detail = ("加载 " + key + " · " + val) if val else ("加载 " + key)
+            detail = ("加载 " + MODEL_CN.get(key, key) + " " + val) if val else ("加载 " + MODEL_CN.get(key, key))
         elif "ready in" in low or low.startswith("dit_load ") or low.startswith("weights "):
             idx = max(idx, 0)
-            if "ready in" in low:
-                detail = "主权重装载完成 · 准备生成"
-            elif low.startswith("weights "):
-                detail = "主权重已载入显存 · " + s[:70]
+            if idx == 0:
+                detail = "主权重装载完成"
         elif low.startswith(("text_encoder ", "text_weights ", "text_w4a8 ", "codecs released text_encoder",
                              "schedule ", "pdd active config", "pdd loaded PDD head bank",
                              "cache prompt=", "lora_branch ")):
             idx = max(idx, 1)
-            if low.startswith("text_encoder "):
-                detail = "文本编码器介入 · " + s
-            elif low.startswith("text_weights ") or low.startswith("text_w4a8 "):
-                detail = "文本权重映射 · " + s.split(" ", 1)[1][:60]
+            if low.startswith("codecs released text_encoder"):
+                detail = "提示词编码完成"
             elif low.startswith("lora_branch "):
                 detail = "LoRA 分支挂载"
-            elif low.startswith("codecs released text_encoder"):
-                detail = "提示词编码完成"
+            elif low.startswith("text_weights ") or low.startswith("text_w4a8 "):
+                detail = "文本权重映射"
+            else:
+                detail = "文本编码器介入"
         elif low.startswith(("dit_stream ", "sample ", "step ")):
             idx = max(idx, 2)
-            detail = "DiT 扩散采样 · " + s[:70]
+            detail = "扩散采样中"
         elif low.startswith(("decode ", "image_vae loaded", "video_vae loaded", "audio_vae loaded")):
             idx = max(idx, 3)
-            detail = "VAE 解码 · " + s[:70]
+            if "image_vae" in low:
+                detail = "图像 VAE 解码"
+            elif "video_vae" in low:
+                detail = "视频 VAE 解码"
+            elif "audio_vae" in low:
+                detail = "音频 VAE 解码"
+            else:
+                detail = "VAE 解码中"
         elif low.startswith(("clip i=", "stages ", "render · ", "[tela:perf]", "成片已生成")):
             idx = max(idx, 4)
             detail = "成片输出中"
     if idx < 0:
-        idx, detail = 0, "启动引擎…"
+        idx, detail = 0, "启动引擎"
     pct = (8, 22, 40, 88, 98)[idx] if idx < 4 else 98
     if idx == 2:
         # DiT 采样占整段任务大头：用历史估算时长推动进度条缓慢前进，封顶 85%
