@@ -1920,7 +1920,7 @@ $('go').onclick=async()=>{
     audio:isImage?'none':(q('audio')?q('audio').value:'none'),ckpt,refsize:refSize,batch,rounds:repeatN,
     isImage,extra,loras,seedAfter,baseSeed,seed:baseSeed,usedSeeds:[]};
   saveBatchReq(ctx);
-  runBatch(ctx);
+  return runBatch(ctx);
 };
 /* 串行执行批次：从第一个空位继续，已完成轮次跳过；刷新/热更新后由 resumeBatch 续跑 */
 async function runBatch(ctx){
@@ -1958,7 +1958,7 @@ async function runBatch(ctx){
       }catch(e){fail('提交失败 '+e.message);break;}
     }
   }finally{
-    ROUND.cur=-1;saveRoundState();
+    ROUND.cur=-1;_batchRunning=false;saveRoundState();
     if(ROUND.items.every(Boolean)){try{localStorage.removeItem(BATCH_KEY);}catch(e){}}
     if(ctx.seedAfter!=='fixed')saveDraftSoon();
     if(_reloadPending){_reloadPending=false;_reloading=false;hotReload();}
