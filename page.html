@@ -623,7 +623,7 @@ const DEF={
   imageParam:{title:'图片生成参数',color:'var(--c-image)',in:['prompt','lora'],out:['params'],build:n=>`<div><label title="输出画面分辨率，像素越大越清晰、越占显存">尺寸</label><div class="size-select"><select id="size" title="输出画面分辨率，像素越大越清晰、越占显存"><option value="768x768">768×768 方图</option><option value="1024x1024" selected>1024×1024 方图</option><option value="896x1152">896×1152 竖图</option><option value="1152x896">1152×896 横图</option><option value="576x1024">576×1024 竖</option><option value="1024x576">1024×576 横</option><option value="1280x704">1280×704 横</option><option value="1344x768">1344×768 横</option><option value="3840x2560">3840×2560 大图</option></select><select id="sizeMode" title="尺寸来源：预设 / 自定义"><option value="preset">预设</option><option value="custom">自定义</option></select></div><div class="size-custom"><input id="sizeW" inputmode="numeric" placeholder="宽" title="自定义输出宽度（像素）"><span class="sep">×</span><input id="sizeH" inputmode="numeric" placeholder="高" title="自定义输出高度（像素）"><span class="size-hint"></span></div></div><div><label title="随机种子：相同种子与参数可复现同一结果">种子</label><div class="seedrow"><input id="seed" value="42" inputmode="numeric" autocomplete="off" title="随机种子：相同种子与参数可复现同一结果"><select id="seedAfter" title="生成后种子怎么变（同 ComfyUI）：固定 / 随机 / +1 / −1"><option value="fixed">固定</option><option value="random" selected>随机</option><option value="inc">+1</option><option value="dec">−1</option></select><button type="button" id="seedDice" title="立刻随机一个种子">🎲</button></div></div><div class="row"><div class="img-ref"><label title="参考图送入模型的分辨率：orig=按原图像素送入，不缩放（几像素细节保留最好，但显存吃紧）；tela 0.5.23 的 :max 是引擎最高档——短边最多 2048、不放大（短边≤2048 时即原图，超过才缩小），没有“原图完全不缩放”修饰符；match=缩到输出尺寸；0.92mp/0.6mp=降采样省显存。都不改变最终输出清晰度。">参考图分辨率</label><select id="refsize" title="orig 原图不压缩（显存吃紧）/ max 引擎最高（短边≤2048）/ match 适配输出 / 0.92mp、0.6mp 降采样省显存"><option value="orig" selected>原图（不压缩）</option><option value="max">最高(max，短边≤2048)</option><option value="match">适配输出</option><option value="0.92mp">0.92MP</option><option value="0.6mp">0.6MP（省显存）</option></select></div><div><label title="限制推理可用显存档位，显存不足时调低">显存</label><select id="vram" title="限制推理可用显存档位，显存不足时调低"><option value="7gb" selected>7GB</option><option value="6gb">6GB</option><option value="3gb">3GB</option></select></div></div>`},
   lora:{title:'LoRA 加载器',color:'var(--c-lora)',in:[],out:['lora'],build:n=>`<div class="hint">在此节点添加 LoRA，每行一条，可单独设置权重。不添加则不加载任何 LoRA。</div><div class="loraRows" id="loraRows_${n.id}"></div><button class="tbtn" data-act="addLora" style="font-size:11px;padding:4px">＋ 添加 LoRA</button>`},
   out:{title:'输出',color:'var(--c-out)',in:['params'],out:[],build:n=>`<div class="preview" id="preview">等待运行…</div><div class="progline"><i id="pBar"></i></div><div class="row" style="justify-content:space-between;font-size:11px;color:var(--mute)"><span id="pTitle">待机</span><span id="pEst"></span></div><div class="hint footnote" id="outInfo">成片会出现在这里</div>`},
-  extra:{title:'高级参数',color:'var(--c-extra)',in:[],out:['extra'],build:n=>`<label title="主扩散模型权重文件（.safetensors），可填完整路径或文件名">主权重</label><div class="ckptrow"><input id="ckpt" value="minimax_h3_image_pruned_int8_convrot.safetensors" placeholder="完整路径或文件名" autocomplete="off" title="可填任意完整路径（引擎按路径直接读），或只填文件名（在模型根目录搜索）"><button type="button" class="ckpt-btn" data-act="pickCkpt" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" title="最近使用的模型">▾</button><div class="ckpt-hist" data-kind="ckpt"></div></div><label>文本编码器（留空自动）</label><div class="ckptrow"><input id="te" placeholder="C:\\path\\to\\text-encoder.safetensors" title="可填完整路径"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="te" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="te" title="模型列表 / 最近使用">▾</button><div class="ckpt-hist" data-kind="te"></div></div><label>Image VAE（出图时）</label><div class="ckptrow"><input id="vae" placeholder="C:\\path\\to\\image-vae.safetensors" title="可填完整路径"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="vae" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="vae" title="模型列表 / 最近使用">▾</button><div class="ckpt-hist" data-kind="vae"></div></div><label title="追加到 tela 命令行的额外参数，留空即可">附加参数</label><input id="extra" placeholder="--quant text=int8" title="追加到 tela 命令行的额外参数，留空即可"><div class="hint footnote">三个模型文件都可填完整路径或用 📂 选择。</div>`},
+  extra:{title:'高级参数',color:'var(--c-extra)',in:[],out:['extra'],build:n=>`<label title="主扩散模型权重文件（.safetensors），可填完整路径或文件名">主权重</label><div class="ckptrow"><input id="ckpt" value="minimax_h3_image_pruned_int8_convrot.safetensors" placeholder="完整路径或文件名" autocomplete="off" title="可填任意完整路径（引擎按路径直接读），或只填文件名（在模型根目录搜索）"><button type="button" class="ckpt-btn" data-act="pickCkpt" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" title="最近使用的模型">▾</button><div class="ckpt-hist" data-kind="ckpt"></div></div><label>文本编码器（留空自动）</label><div class="ckptrow"><input id="te" placeholder="C:\\path\\to\\text-encoder.safetensors" title="可填完整路径"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="te" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="te" title="模型列表 / 最近使用">▾</button><div class="ckpt-hist" data-kind="te"></div></div><label>Image VAE（出图时）</label><div class="ckptrow"><input id="vae" placeholder="C:\\path\\to\\image-vae.safetensors" title="可填完整路径"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="vae" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="vae" title="模型列表 / 最近使用">▾</button><div class="ckpt-hist" data-kind="vae"></div></div><label title="音频 VAE（生成声音时用；留空则引擎在 models\vae 找 minimax_h3_audio_vae_fp32.safetensors）">音频 VAE（留空自动）</label><div class="ckptrow"><input id="avvae" placeholder="C:\\path\\to\\audio-vae.safetensors" title="可填完整路径；留空走引擎默认搜索"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="avvae" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="avvae" title="模型列表 / 最近使用">▾</button><div class="ckpt-hist" data-kind="avvae"></div></div><label title="追加到 tela 命令行的额外参数，留空即可">附加参数</label><input id="extra" placeholder="--quant text=int8" title="追加到 tela 命令行的额外参数，留空即可"><div class="hint footnote">四个模型文件都可填完整路径或用 📂 选择。</div>`},
   dither:{title:'抖动噪点',color:'var(--c-image)',in:[],out:['dither'],build:n=>`<div class="hint">在成片 PNG 上叠加极轻噪点，减轻纯色背景的色阶断层（banding）。<br>仅对出图 PNG 生效，视频与关闭时不处理。</div><div class="row"><div><label>开关</label><select id="ditherMode" title="抖动强度：关闭不处理；弱/中/强/更强 = 噪点幅度 1/2/3/4 个灰阶（满值 255），越大越明显"><option value="off" selected>关闭（原样）</option><option value="1">弱（1）</option><option value="2">中（2）</option><option value="3">强（3）</option><option value="4">更强（4）</option></select></div><div><label>颗粒</label><select id="ditherKind" title="噪点形态：随机颗粒 = 均匀白噪，有轻微随机颗粒感；有序抖动 = 8×8 Bayer 规则分布，去色阶更均匀且无噪点感"><option value="random" selected>随机颗粒</option><option value="ordered">有序抖动</option></select></div></div><div class="hint footnote" id="ditherHint">强度：弱 / 中 / 强 / 更强 = 噪点幅度 1 / 2 / 3 / 4 个灰阶（满值 255），越大越明显，日常 1~2 即可。<br>颗粒：随机颗粒 = 均匀白噪，带轻微随机感；有序抖动 = 8×8 Bayer 规则分布，去色阶更干净、无噪点感。</div>`},
   scratch:{title:'草稿板',color:'var(--c-extra)',in:[],out:[],build:n=>`<textarea class="draftText" placeholder="写常用的提示词、片段、模板… 和提示词节点一样直接编辑，内容随草稿保存"></textarea><div class="row" style="flex-wrap:wrap"><button class="tbtn draftSwap" style="font-size:11px;padding:4px" title="把这块草稿的内容与主提示词节点互换（你进我退）">交换主提示词</button><button class="tbtn draftClear" style="font-size:11px;padding:4px" title="清空这块草稿板">清空</button></div>`}
 };
@@ -831,7 +831,7 @@ function addNode(type,x,y,uid){
   },true);
   if(type==='param'||type==='imageParam')bindSizeUI(n);
   /* 路径输入框：只显示文件名，完整路径存 data-full */
-  ['ckpt','te','vae'].forEach(id=>{const inp=el.querySelector('#'+id);if(inp)bindPathInput(inp);});
+  ['ckpt','te','vae','avvae'].forEach(id=>{const inp=el.querySelector('#'+id);if(inp)bindPathInput(inp);});
   if(type==='scratch'){
     const ta=el.querySelector('.draftText');
     if(ta)ta.oninput=()=>{const r=scratchOf(n.uid);if(r)r.text=ta.value;saveDraftSoon();};
@@ -1547,7 +1547,7 @@ function normMode(m){
     ['size','sizeMode','sizeW','sizeH','frames','seed','seedAfter','audio','refsize','vram','ckpt'].forEach(k=>{if(m.param[k]!==undefined&&m.param[k]!==null)param[k]=String(m.param[k]);});
     if(m.param.turboMode!==undefined)param.turboMode=!!m.param.turboMode;
   }
-  const extra={};if(m.extra&&typeof m.extra==='object'){['ckpt','te','vae','extra','ditherMode','ditherKind'].forEach(k=>{if(typeof m.extra[k]==='string')extra[k]=m.extra[k];});}
+  const extra={};if(m.extra&&typeof m.extra==='object'){['ckpt','te','vae','avvae','extra','ditherMode','ditherKind'].forEach(k=>{if(typeof m.extra[k]==='string')extra[k]=m.extra[k];});}
   // 旧草稿 ckpt 存在 extra.ckpt：迁移到 param.ckpt（统一由参数节点持有）
   if(!param.ckpt&&extra.ckpt){param.ckpt=extra.ckpt;delete extra.ckpt;}
   const loras=(Array.isArray(m.loras)?m.loras:[]).filter(x=>x&&x.path).map(x=>({path:String(x.path),strength:String(x.strength||'1.0')})).slice(0,12);
@@ -1587,7 +1587,7 @@ function collectMode(){
     const el=q('refsize');if(el)param.refsize=el.value;
     param.mode='image';
   }
-  const extra={};['te','vae','extra'].forEach(k=>{const el=h(k);if(el)extra[k]=(k==='extra')?el.value:pathValue(el);});
+  const extra={};['te','vae','avvae','extra'].forEach(k=>{const el=h(k);if(el)extra[k]=(k==='extra')?el.value:pathValue(el);});
   const dn=nodes.find(n=>n.type==='dither');
   if(dn){const dm=dn.el.querySelector('#ditherMode'),dk=dn.el.querySelector('#ditherKind');if(dm)extra.ditherMode=dm.value;if(dk)extra.ditherKind=dk.value;}
   const loras=[];const ln=nodes.find(n=>n.type==='lora');
@@ -1635,7 +1635,7 @@ function applyMode(m,preset){
     }
     const ex=nodes.find(n=>n.type==='extra');
     if(ex&&m.extra&&typeof m.extra==='object'){
-      ['te','vae','extra'].forEach(k=>{const el=ex.el.querySelector('#'+k);if(el&&typeof m.extra[k]==='string'){(k==='extra')?el.value=m.extra[k]:setPathValue(el,m.extra[k]);}});
+      ['te','vae','avvae','extra'].forEach(k=>{const el=ex.el.querySelector('#'+k);if(el&&typeof m.extra[k]==='string'){(k==='extra')?el.value=m.extra[k]:setPathValue(el,m.extra[k]);}});
     }
     if(m.extra&&typeof m.extra==='object'){
       const dn=nodes.find(n=>n.type==='dither');
@@ -1713,6 +1713,8 @@ function layout(preset){
       const teInp=ex.el.querySelector('#te'),vaeInp=ex.el.querySelector('#vae');
       if(teInp)teInp.placeholder='如 qwen3vl_32b_minimax_h3_int4.safetensors';
       if(vaeInp)vaeInp.placeholder='如 minimax_h3_video_vae_int8_convrot.safetensors';
+      const avInp=ex.el.querySelector('#avvae');
+      if(avInp)avInp.placeholder='如 minimax_h3_audio_vae_fp32.safetensors（留空自动找）';
     }
     const lora=addIf('lora',40,Y+430);
     wire(lora,'lora',par,'prompt');
@@ -1727,6 +1729,11 @@ function layout(preset){
       setPathValue(ex.el.querySelector('#te'),'');   // 发布版：留空，由用户按本机路径填写
       setPathValue(ex.el.querySelector('#vae'),'');  // 发布版：留空，由用户按本机路径填写
       ex.el.querySelector('#extra').value='--quant text=int8';
+      /* 图片模式不出声：隐藏音频 VAE 行（label + 输入行），脚注同步改回"三个" */
+      const avInp=ex.el.querySelector('#avvae');
+      if(avInp){const row=avInp.closest('.ckptrow');if(row)row.style.display='none';
+        const lb=row&&row.previousElementSibling;if(lb&&lb.tagName==='LABEL')lb.style.display='none';
+        const fn=ex.el.querySelector('.footnote');if(fn)fn.textContent='三个模型文件都可填完整路径或用 📂 选择。';}
     }
     const dt=addIf('dither',1060,Y+430);
     wire(dt,'dither',out,'params');
@@ -1788,9 +1795,10 @@ $('go').onclick=async()=>{
   if(ckpt)pushCkptHist(curPreset(),ckpt);
   let extra=ex?ex.el.querySelector('#extra').value:'';
   extra+=' --vram-budget '+(q('vram')?q('vram').value:'7gb');
-  if(ex){const te=pathValue(ex.el.querySelector('#te')),vae=pathValue(ex.el.querySelector('#vae'));
+  if(ex){const te=pathValue(ex.el.querySelector('#te')),vae=pathValue(ex.el.querySelector('#vae')),avvae=pathValue(ex.el.querySelector('#avvae'));
     if(te.trim()){extra+=' --text-encoder "'+te.trim()+'"';pushCkptHist(curPreset(),te.trim(),'te');}
-    if(vae.trim()){extra+=' --image-vae "'+vae.trim()+'"';pushCkptHist(curPreset(),vae.trim(),'vae');}}
+    if(vae.trim()){extra+=' --image-vae "'+vae.trim()+'"';pushCkptHist(curPreset(),vae.trim(),'vae');}
+    if(avvae.trim()){extra+=' --audio-vae "'+avvae.trim()+'"';pushCkptHist(curPreset(),avvae.trim(),'avvae');}}
   const seedEl=q('seed'),seedAfter=q('seedAfter')?q('seedAfter').value:'random';
   let seed=seedEl?String(seedEl.value).trim():'42';
   if(seedAfter==='random')seed=rollSeed();
