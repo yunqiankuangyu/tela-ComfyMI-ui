@@ -560,6 +560,11 @@ const S={media:[],ff:null,lf:null};
 let JOB={status:'idle',lines:[]},curId=null;
 /* 重复轮次状态：一轮一个 job，按 batch 归组，输出节点与成片抽屉共用 */
 let ROUND={batch:'',total:1,cur:-1,items:[],view:0,stop:false,btnSig:'',shownSig:''};
+const ROUND_KEY='telaUI.round.v1';   // 轮次结果落盘：页面刷新/热更新后仍能切换查看刚才的 N 次成片
+function saveRoundState(){try{localStorage.setItem(ROUND_KEY,JSON.stringify({batch:ROUND.batch,total:ROUND.total,items:ROUND.items,view:ROUND.view}));}catch(e){}}
+function loadRoundState(){try{const d=JSON.parse(localStorage.getItem(ROUND_KEY)||'null');
+  if(d&&d.total>1&&Array.isArray(d.items))ROUND={batch:d.batch||'',total:d.total,cur:-1,items:d.items,view:d.view||0,stop:false,btnSig:'',shownSig:''};
+}catch(e){}}
 function msg(t,err){const m=$('msg');m.innerHTML=err?'<span class="err">'+t+'</span>':t;m.classList.add('show');clearTimeout(msg._t);msg._t=setTimeout(()=>m.classList.remove('show'),3500);}
 function fail(t){msg(t,true);}
 
@@ -1820,7 +1825,7 @@ function renderRoundBtns(){
   }
 }
 function showRound(i){
-  ROUND.view=i;renderRoundBtns();
+  ROUND.view=i;renderRoundBtns();saveRoundState();
   const pv=$('preview'),info=$('outInfo'),m=ROUND.items[i];
   if(!pv)return;
   if(m){
@@ -1871,7 +1876,7 @@ $('go').onclick=async()=>{
   if(q('repeat'))q('repeat').value=String(repeatN);
   const batch='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   ROUND={batch,total:repeatN,cur:-1,items:[],view:0,stop:false,btnSig:'',shownSig:''};
-  renderRoundBtns();
+  renderRoundBtns();saveRoundState();
   const loras=[];const ln=nodes.find(n=>n.type==='lora');
   if(ln)ln.el.querySelectorAll('.lora-row').forEach(row=>{
     const p=row.querySelector('.lora-path'),s=row.querySelector('.lora-strength');
@@ -2174,6 +2179,7 @@ async function boot(){
     restoring=true;layout('ref');restoring=false;clearTimeout(draftTimer);draftDirty=false;
     setDraftState('草稿 · 自动保存','');
   }
+  if(ROUND.total>1)showRound(ROUND.view);   // 恢复上次 N 次生成的切换按钮与预览
 }
 /* 自定节奏轮询：上一次请求结束才排下一次（不重叠、不堆积）；单次请求带超时；后台标签页不刷显存 */
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
@@ -2184,6 +2190,7 @@ async function loadJobsLoop(){for(;;){const t0=Date.now();try{await loadJobs();}
 let APP_STARTED=false;
 function startApp(){
   if(APP_STARTED)return;APP_STARTED=true;
+  loadRoundState();
   boot();
   setInterval(renderTime,250);
   pollLoop();pollGpuLoop();loadJobsLoop();
