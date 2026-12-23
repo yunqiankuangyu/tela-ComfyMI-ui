@@ -486,8 +486,8 @@ html[data-theme="dark"] .setupCard .cardHd{background:linear-gradient(135deg,var
   <div class="pill"><span id="dot" class="dot idle"></span><span id="st">待机</span><span id="eta"></span></div>
   <div class="gpu"><span>显存</span><span id="gpuTxt">—/—</span><div class="bar"><i id="gpuBar"></i></div></div>
   <button class="tbtn" id="freevram">清显存</button>
-  <button class="tbtn primary" id="go">▶ 运行</button>
-  <button class="tbtn" id="stop" title="停止当前任务">■ 停止</button>
+  <button class="tbtn primary" id="go" title="运行（快捷键 Ctrl+Enter）">▶ 运行</button>
+  <button class="tbtn" id="stop" title="停止当前任务（快捷键 Ctrl+.）">■ 停止</button>
 </header>
 
 <div id="canvas">
@@ -1834,6 +1834,14 @@ $('go').onclick=async()=>{
     const pv=$('preview');if(pv)pv.textContent='生成中…';}catch(e){fail('提交失败 '+e.message);}
 };
 $('stop').onclick=async()=>{const r=await fetch('/api/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});msg((await r.json()).msg||'已停止');};
+/* 快捷键：Ctrl+Enter 运行（提示词框里也能直接按）；Ctrl+. 停止（VS Code 停止调试同款；Esc 被灯箱/画廊占用） */
+window.addEventListener('keydown',e=>{
+  if(e.isComposing)return;   // 中文输入法组字中不触发
+  if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
+  const k=(e.key||'').toLowerCase();
+  if(e.key==='Enter'){e.preventDefault();$('go').click();}
+  else if(k==='.'||e.code==='Period'){e.preventDefault();$('stop').click();}
+});
 $('freevram').onclick=async()=>{await fetch('/api/freevram',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});msg('已清显存');};
 /* 主题：小米 HyperOS 浅色 / 暗色切换（记忆在 localStorage；暗色在 head 提前应用，避免首屏闪白） */
 const THEME_KEY='telaUI.theme.v1';
