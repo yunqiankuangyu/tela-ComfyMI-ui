@@ -1806,6 +1806,7 @@ function layout(preset){
   if(savedView&&isFinite(savedView.x)&&isFinite(savedView.y)&&isFinite(savedView.k)){
     view.x=savedView.x;view.y=savedView.y;view.k=Math.min(ZOOM_MAX,Math.max(ZOOM_MIN,savedView.k));applyView();
   }else fitView();
+  restorePreview();   // 切画布/切模式重建输出节点后，把最近成片粘回去
 }
 function fitView(){if(!nodes.length)return;let a=1e9,b=1e9,c=-1e9,d=-1e9;
   nodes.filter(n=>n.el.style.display!=='none').forEach(n=>{a=Math.min(a,n.x);b=Math.min(b,n.y);c=Math.max(c,n.x+nodeW(n));d=Math.max(d,n.y+nodeH(n));});
@@ -1992,6 +1993,22 @@ if($('themeBtn'))$('themeBtn').onclick=()=>{
 const NAME={idle:'待机',loading:'装载中',running:'生成中',done:'完成',error:'出错'};
 let _logTxt='',_doneSig='',_jobsSig='';
 let _htmlVer='',_reloading=false,_lastStat=null,SERVER_IMAGE_MODE=null;
+/* 最近一张成片落盘：输出节点像 ComfyUI 一样跨刷新/切画布保留，不再一刷就空 */
+const LAST_OUT_KEY='telaUI.lastOut.v1';
+function saveLastOut(m,sig){try{localStorage.setItem(LAST_OUT_KEY,JSON.stringify({...m,sig:sig||''}));}catch(e){}}
+function loadLastOut(){try{return JSON.parse(localStorage.getItem(LAST_OUT_KEY)||'null');}catch(e){return null;}}
+function showOutMedia(m,prefix){
+  const pv=$('preview'),info=$('outInfo');if(!pv||!m)return;
+  pv.innerHTML='';const el=document.createElement(/\.(mp4|webm|mov|mkv)$/i.test(m.name||'')?'video':'img');
+  el.src=m.url;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}pv.appendChild(el);
+  if(info)info.textContent=(prefix||'成片：')+m.name+'（'+((m.size||0)/1048576).toFixed(1)+'MB）';
+}
+function restorePreview(){
+  if(ROUND.total>1){showRound(ROUND.view);return;}   // 多轮由 ROUND 持久化接管
+  const m=loadLastOut();if(!m)return;
+  showOutMedia(m);
+  if(m.sig)_doneSig=m.sig;   // 与后端当前 done 同图时不重建播放器（不打断视频播放）
+}
 /* 轮询只改“真的变了”的文本/宽度：值没变就不碰 DOM，避免每秒把正在框选/悬停的元素刷新掉 */
 function setTxt(el,v){if(el&&el.textContent!==v)el.textContent=v;}
 function setW(el,pct){const v=pct+'%';if(el&&el.style.width!==v)el.style.width=v;}
@@ -2071,10 +2088,7 @@ async function poll(){try{const j=await fetchJson('/api/status',3500);
   if(ROUND.total<=1&&j.status==='done'&&j.media&&j.media.length){
     const m=j.media[0],sig=(j.id||'')+'|'+m.url+'|'+(m.size||0);
     if(sig!==_doneSig){
-      _doneSig=sig;
-      if(pv){pv.innerHTML='';const el=document.createElement(/\.(mp4|webm|mov|mkv)$/i.test(m.name||'')?'video':'img');
-        el.src=m.url;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}pv.appendChild(el);}
-      const info=$('outInfo');if(info)info.textContent='成片：'+m.name+'（'+(m.size/1048576).toFixed(1)+'MB）';
+      _doneSig=sig;saveLastOut(m,sig);showOutMedia(m);
       if($('galDrop')&&$('galDrop').classList.contains('open'))setTimeout(loadGallery,300);
     }
   }
@@ -2236,7 +2250,7 @@ async function boot(){
     restoring=true;layout('ref');restoring=false;clearTimeout(draftTimer);draftDirty=false;
     setDraftState('草稿 · 自动保存','');
   }
-  if(ROUND.total>1)showRound(ROUND.view);   // 恢复上次 N 次生成的切换按钮与预览
+  restorePreview();   // 恢复上次成片（多轮切回对应轮次、单轮粘回最近一张）
 }
 /* 自定节奏轮询：上一次请求结束才排下一次（不重叠、不堆积）；单次请求带超时；后台标签页不刷显存 */
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
