@@ -1921,6 +1921,7 @@ $('go').onclick=async()=>{
   }
   ROUND.cur=-1;
   if(seedAfter!=='fixed')saveDraftSoon();
+  if(_reloadPending){_reloadPending=false;_reloading=false;hotReload();}
 };
 $('stop').onclick=async()=>{ROUND.stop=true;const r=await fetch('/api/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});msg((await r.json()).msg||'已停止');};
 /* 快捷键：Ctrl+Enter 运行（提示词框里也能直接按）；Ctrl+. 停止（VS Code 停止调试同款；Esc 被灯箱/画廊占用） */
@@ -1964,9 +1965,12 @@ async function fetchJson(url,ms){
   finally{if(tm)clearTimeout(tm);}
 }
 /* page.html 热更新：后端 /api/status 带 html_ver，变了就先保草稿再自动刷新 */
+let _reloadPending=false;
 function hotReload(){
   if(_reloading)return;_reloading=true;
   try{if(draftDirty||draftTimer)saveDraftNow({beacon:true});}catch(e){}
+  /* 正在跑 N 连批次时不刷新页面，否则 JS 循环被掐断、后续轮次全丢；等本批跑完再刷 */
+  if(ROUND.total>1&&ROUND.cur>=0){_reloadPending=true;try{setDraftState('页面已更新，本批生成结束后自动刷新','ok');}catch(e){}return;}
   try{setDraftState('页面已更新，正在自动刷新…','ok');}catch(e){}
   setTimeout(()=>{try{location.reload();}catch(e){}},150);
 }
