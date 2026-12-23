@@ -1480,7 +1480,7 @@ async function getDefaultModels(){
   return MODEL_LIST_CACHE;
 }
 /* 模型类型 → 默认文件夹里的子目录：什么类型只看什么文件夹 */
-const MODEL_FOLDER={ckpt:'diffusion_models',te:'text_encoders',vae:'vae',lora:'loras'};
+const MODEL_FOLDER={ckpt:'diffusion_models',te:'text_encoders',vae:'vae',avvae:'vae',lora:'loras'};   // avvae 与 vae 同住 models/vae，漏登记会不过滤、整目录乱炖
 function rankModels(files,kind){
   const folder=MODEL_FOLDER[kind];
   let arr=files;
