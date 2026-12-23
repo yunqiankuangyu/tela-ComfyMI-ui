@@ -1831,7 +1831,7 @@ function showRound(i){
     if(info)info.textContent='第 '+(i+1)+' 次成片：'+m.name+'（'+(m.size/1048576).toFixed(1)+'MB）';
   }else{
     ROUND.shownSig='';
-    pv.textContent=(ROUND.total>1?('第 '+(i+1)+' 次'):'')+(ROUND.cur===i?'生成中…':'等待运行…');
+    pv.textContent=(ROUND.total>1?('第 '+(i+1)+' 次 · '):'')+(ROUND.cur===i?'生成中…':'等待生成…');
     if(info)info.textContent='成片会出现在这里';
   }
 }
@@ -2006,9 +2006,11 @@ async function poll(){try{const j=await fetchJson('/api/status',3500);
   renderTime();
   const log=$('log');if(log&&j.lines&&j.lines.length)updateLog(j.lines);
   const pv=$('preview');
-  /* 后端已在跑但预览还停在「等待运行…」：运行中同步改成生成中（不覆盖正在播放的成片） */
-  if((j.status==='loading'||j.status==='running')&&pv&&!pv.querySelector('img,video')){
-    const t=(ROUND.total>1&&ROUND.cur>=0?('第 '+(ROUND.cur+1)+'/'+ROUND.total+' 次 '):'')+'生成中…';
+  /* 后端已在跑但预览还停在「等待运行…」：只更新「当前正在跑且正被查看」的那一轮，
+     否则每秒无条件改写会把用户点开的「第2/3次·等待生成」瞬间刷成「生成中…」 */
+  if((j.status==='loading'||j.status==='running')&&pv&&!pv.querySelector('img,video')
+     &&(ROUND.total<=1||(ROUND.cur>=0&&ROUND.view===ROUND.cur))){
+    const t=(ROUND.total>1?('第 '+(ROUND.cur+1)+' 次 · '):'')+'生成中…';
     if(pv.textContent!==t)pv.textContent=t;
   }
   /* 出片后只在“结果真的变了”时重建一次播放器：以前每秒 poll 都 innerHTML='' 重建 <video>，导致播放不到 1 秒就被重置回转圈 */
