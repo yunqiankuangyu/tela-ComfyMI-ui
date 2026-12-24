@@ -88,8 +88,9 @@ header .spacer{flex:1 1 auto;min-width:4px}
 .fsctl input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:var(--acc-line)}
 .fsctl input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--node),0 1px 4px rgba(90,55,25,.28)}
 .fsctl .fsVal{font-size:11px;color:var(--mute);min-width:21px;text-align:right;font-variant-numeric:tabular-nums}
-.qbadge{display:none;font-size:11px;line-height:1;color:var(--acc-deep,var(--acc));background:var(--acc-soft);border-radius:99px;padding:4px 8px;white-space:nowrap}
+.qbadge{display:none;position:fixed;top:63px;left:0;z-index:21;font-size:11px;line-height:1;color:var(--acc-deep,var(--acc));background:var(--acc-soft);border:1px solid var(--acc-line);border-radius:99px;padding:5px 10px;white-space:nowrap;box-shadow:0 4px 14px rgba(120,70,30,.2);pointer-events:auto}
 .qbadge.on{display:inline-block}
+html[data-theme="dark"] .qbadge{background:#352C27;border-color:#6B4B34;box-shadow:0 4px 14px rgba(0,0,0,.5)}
 @media (max-width:1560px){.fsctl input[type=range]{width:120px}}
 @media (max-width:1320px){.fsctl input[type=range]{width:96px}.fsctl .fsVal{display:none}}
 .draftst.ok{color:#0E9F5C;border-color:#A6E3C5;background:#F2FBF6}
@@ -517,9 +518,9 @@ html[data-theme="dark"] .setupCard .cardHd{background:linear-gradient(135deg,var
   <div class="gpu"><span>显存</span><span id="gpuTxt">—/—</span><div class="bar"><i id="gpuBar"></i></div></div>
   <button class="tbtn" id="freevram">清显存</button>
   <button class="tbtn primary" id="go" title="运行（快捷键 Ctrl+Enter）；忙时自动进入等待队列，最多 3 个">▶ 运行</button>
-  <span class="qbadge" id="qBadge" title="等待中的任务（最多 3 个），当前任务结束后依次自动开始"></span>
   <button class="tbtn" id="stop" title="停止当前任务（快捷键 Ctrl+.）">■ 停止</button>
 </header>
+<span class="qbadge" id="qBadge" title="等待中的任务（最多 3 个），当前任务结束后依次自动开始"></span>
 
 <div id="canvas">
   <div id="world">
@@ -595,7 +596,15 @@ function loadBatchReq(){try{return JSON.parse(localStorage.getItem(BATCH_KEY)||'
 const QUEUE_MAX=3,QUEUE_KEY='telaUI.queue.v1';
 let QUEUE=[],_pumping=false;
 function saveQueue(){try{localStorage.setItem(QUEUE_KEY,JSON.stringify(QUEUE.slice(-QUEUE_MAX)));}catch(e){}}
-function updateQueueUI(){const b=$('qBadge');if(b){b.textContent=QUEUE.length?('队列 '+QUEUE.length+'/'+QUEUE_MAX):'';b.classList.toggle('on',QUEUE.length>0);}}
+function placeQueueBadge(){
+  const b=$('qBadge'),go=$('go'),hd=document.querySelector('header');if(!b||!go||!hd)return;
+  const r=go.getBoundingClientRect(),hr=hd.getBoundingClientRect();
+  const left=r.right+7; /* 原来徽标就在「运行」右侧 7px 处，水平位置原样保留 */
+  b.style.left=Math.max(8,Math.min(window.innerWidth-b.offsetWidth-8,left))+'px';
+  b.style.top=(hr.bottom+8)+'px';
+}
+function updateQueueUI(){const b=$('qBadge');if(b){b.textContent=QUEUE.length?('队列 '+QUEUE.length+'/'+QUEUE_MAX):'';b.classList.toggle('on',QUEUE.length>0);placeQueueBadge();}}
+window.addEventListener('resize',placeQueueBadge);
 function loadQueue(){try{const a=JSON.parse(localStorage.getItem(QUEUE_KEY)||'[]');QUEUE=Array.isArray(a)?a.slice(-QUEUE_MAX):[];}catch(e){QUEUE=[];}updateQueueUI();}
 function enqueue(ctx,label){
   if(QUEUE.length>=QUEUE_MAX)return false;
