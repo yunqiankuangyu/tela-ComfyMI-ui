@@ -142,8 +142,8 @@ header .spacer{flex:1 1 auto;min-width:4px}
 /* 手动调高后：内部元素跟随节点尺寸拉伸/滚动 */
 .node.hset[data-type="out"] .bd{overflow:hidden}
 .node.hset[data-type="out"] .preview{flex:1 1 0;min-height:60px;aspect-ratio:auto}
-.node.hset[data-type="prompt"] .bd{overflow:hidden}
-.node.hset[data-type="prompt"] textarea{flex:1 1 0;min-height:96px}
+.node.hset[data-type="prompt"] .bd,.node.hset[data-type="scratch"] .bd{overflow:hidden}
+.node.hset[data-type="prompt"] textarea{flex:1 1 0;min-height:56px}
 .node.hset[data-type="ref"] .bd{overflow:hidden}
 .node.hset[data-type="ref"] .miniMedia{flex:1 1 0;max-height:none;min-height:36px}
 .node .bd label{font-size:11px;color:var(--mute);display:block;margin-bottom:3px}
@@ -280,6 +280,7 @@ header .spacer{flex:1 1 auto;min-width:4px}
   box-shadow:0 2px 8px rgba(90,55,25,.09);transition:border-color .12s,background .12s,color .12s}
 #scratchNew:hover{border-color:var(--acc-line);color:var(--acc-deep);background:var(--acc-soft)}
 .node[data-type="scratch"] textarea{flex:1 1 0;min-height:96px}
+.node.hset[data-type="scratch"] textarea{flex:1 1 0;min-height:56px}
 
 /* 底部栏：高度与元素按原尺寸 ×1.2；drawer 高度要含 1px 上边框，否则 dhead 溢出、按钮被压出屏幕 */
 #drawer{height:44px;flex:0 0 auto;background:linear-gradient(180deg,var(--node),var(--xm-25));border-top:1px solid var(--bd);display:flex;flex-direction:column;transition:height .2s;z-index:20}
@@ -746,10 +747,23 @@ function startResize(n,dir,e){
   resize={n,dir,sx:e.clientX,sy:e.clientY,ow:n.el.offsetWidth,oh:n.el.offsetHeight,ox:n.x,oy:n.y,hadH:!!n.h};
   document.body.style.cursor=dir==='r'?'ew-resize':dir==='b'?'ns-resize':(dir==='br'?'nwse-resize':'nesw-resize');
 }
+/* 容器类节点最小高度按真实内容实算：标题 + 内边距 + 间距 + 不可压缩子元素 + 文本域下限。
+   这样拖到最矮也不会把按钮行挤出、让 .bd 冒出外层滚动条；文本变长由 textarea 自己内部滚动。 */
+function minNodeH(n){
+  const base=MIN_H[n.type]||140;
+  const el=n.el,bd=el&&el.querySelector('.bd');if(!bd)return base;
+  const cs=getComputedStyle(bd);
+  const pad=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+  const gap=bd.children.length>1?(parseFloat(cs.rowGap)||0)*(bd.children.length-1):0;
+  let need=0;
+  for(const c of bd.children){need+=(c.tagName==='TEXTAREA')?56:(c.offsetHeight||0);}
+  const hd=el.querySelector('.hd');
+  return Math.max(base,Math.ceil(need+gap+pad+(hd?hd.offsetHeight:34)));
+}
 function applyResize(e){
   const r=resize,n=r.n,dx=(e.clientX-r.sx)/view.k,dy=(e.clientY-r.sy)/view.k;
   let w=r.ow,h=r.oh,x=r.ox;
-  const minW=MIN_W[n.type]||200,minH=MIN_H[n.type]||140;
+  const minW=MIN_W[n.type]||200,minH=minNodeH(n);
   if(r.dir==='r'||r.dir==='br')w=Math.max(minW,r.ow+dx);
   if(r.dir==='bl'){w=Math.max(minW,r.ow-dx);x=r.ox+(r.ow-w);}
   const changeH=!AUTO_H[n.type]&&(r.dir==='b'||r.dir==='br'||r.dir==='bl'||r.hadH);
