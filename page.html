@@ -684,8 +684,8 @@ window.addEventListener('mouseup',e=>{
   if(dragWire){dragWire=null;drawWires();}if(moved)saveCanvasSoon();
 });
 canvas.addEventListener('wheel',e=>{
-  /* 鼠标在提示词/草稿板等文本域里、且文本还有内容可滚时：放行原生滚动，别抢去缩放画布 */
-  const ta=e.target&&e.target.closest&&e.target.closest('textarea,[contenteditable="true"],#log');
+  /* 鼠标在文本域/参考图列表等可滚区域里、且还有内容可滚时：放行原生滚动，别抢去缩放画布 */
+  const ta=e.target&&e.target.closest&&e.target.closest('textarea,[contenteditable="true"],#log,.miniMedia');
   if(ta&&ta.scrollHeight>ta.clientHeight+1){
     const dy=e.deltaY;
     if((dy>0&&ta.scrollTop+ta.clientHeight<ta.scrollHeight-1)||(dy<0&&ta.scrollTop>1))return;
