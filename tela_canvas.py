@@ -722,7 +722,8 @@ def gpu_stat():
                 capture_output=True, text=True, errors="replace", timeout=4, creationflags=0x08000000)
             line = (out.stdout or "").strip().splitlines()[0]
             u, t, g = [x.strip() for x in line.split(",")]
-            res = {"used": int(float(u)), "total": int(float(t)), "util": int(float(g))}
+            res = {"used": int(float(u)), "total": int(float(t)), "util": int(float(g)),
+                   "vram_gb": max(0, int(round(float(t) / 1024.0)))}
         except Exception as e:
             res = {"err": str(e)[:120]}
         _GPU_CACHE["t"] = time.time()
