@@ -82,14 +82,14 @@ header .spacer{flex:1 1 auto;min-width:4px}
 .fsctl{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ink2);white-space:nowrap;padding:0 3px}
 .fsctl .fsA{font-size:11px;line-height:1;color:var(--mute)}
 .fsctl .fsA.big{font-size:15px}
-.fsctl input[type=range]{-webkit-appearance:none;appearance:none;width:68px;height:16px;background:transparent;cursor:pointer;margin:0;padding:0;border:0}
-.fsctl input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:var(--acc-line)}
-.fsctl input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:var(--acc);margin-top:-4px;box-shadow:0 0 0 2px var(--node)}
-.fsctl input[type=range]::-moz-range-track{height:2px;border-radius:2px;background:var(--acc-line)}
-.fsctl input[type=range]::-moz-range-thumb{width:10px;height:10px;border:0;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--node)}
+.fsctl input[type=range]{-webkit-appearance:none;appearance:none;width:150px;height:20px;background:transparent;cursor:pointer;margin:0;padding:0;border:0}
+.fsctl input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:var(--acc-line)}
+.fsctl input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--acc);margin-top:-5.5px;box-shadow:0 0 0 2px var(--node),0 1px 4px rgba(90,55,25,.28)}
+.fsctl input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:var(--acc-line)}
+.fsctl input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--node),0 1px 4px rgba(90,55,25,.28)}
 .fsctl .fsVal{font-size:11px;color:var(--mute);min-width:21px;text-align:right;font-variant-numeric:tabular-nums}
-@media (max-width:1560px){.fsctl input[type=range]{width:54px}}
-@media (max-width:1320px){.fsctl input[type=range]{width:44px}.fsctl .fsVal{display:none}}
+@media (max-width:1560px){.fsctl input[type=range]{width:120px}}
+@media (max-width:1320px){.fsctl input[type=range]{width:96px}.fsctl .fsVal{display:none}}
 .draftst.ok{color:#0E9F5C;border-color:#A6E3C5;background:#F2FBF6}
 .draftst.warn{color:#D97706;border-color:#F3D19E;background:#FFF9EC}
 
