@@ -573,7 +573,7 @@ let JOB={status:'idle',lines:[]},curId=null;
 let ROUND={batch:'',total:1,cur:-1,items:[],view:0,stop:false,btnSig:'',shownSig:''};
 const ROUND_KEY='telaUI.round.v1';   // 轮次结果落盘：页面刷新/热更新后仍能切换查看刚才的 N 次成片
 const BATCH_KEY='telaUI.batchreq.v1'; // 批次参数落盘：刷新后自动续跑剩余轮次，不被发版/热更新掐断
-let _batchRunning=false,_batchSyncAt=0,_batchSyncing=false;
+let _batchRunning=false,_batchSyncAt=0,_batchSyncing=false,_stopEpoch=0;
 /* 稀疏数组上 every(Boolean) 会跳过空位：只填了前 N-1 轮也会误报「全部完成」，必须按轮次逐个检查 */
 function roundDone(){
   if(ROUND.total<=1)return true;
@@ -604,7 +604,7 @@ async function syncBatchFromOutputs(force){
 }
 /* 刷新/热更新后续跑未完成批次（仅当后端空闲时；后端忙则等 poll 检测到 done 再续） */
 async function resumeBatch(){
-  if(_batchRunning||ROUND.total<=1||!ROUND.batch||roundDone())return;
+  if(_batchRunning||ROUND.stop||ROUND.total<=1||!ROUND.batch||roundDone())return;
   const ctx=loadBatchReq();if(!ctx||ctx.batch!==ROUND.batch||ctx.rounds!==ROUND.total)return;
   try{const s=await fetchJson('/api/status',3500);
     if(s.status==='loading'||s.status==='running'||s.external)return;
@@ -1934,6 +1934,7 @@ function showRound(i){
 /* 等当前这一轮跑完（后端先置 done 再挂 media，所以要等 media 到位） */
 async function waitJobDone(job){
   for(let k=0;k<1800;k++){
+    if(ROUND.stop)return null;
     await sleep(1000);
     try{const j=await fetchJson('/api/status',3500);
       if(!j||j.id!==job)return j;
@@ -1990,10 +1991,10 @@ $('go').onclick=async()=>{
 async function runBatch(ctx){
   if(_batchRunning)return;_batchRunning=true;
   const par=paramNode(),seedEl=par&&par.el.querySelector('#seed');
-  const total=ctx.rounds||1;
+  const total=ctx.rounds||1,ep0=_stopEpoch;
   try{
     for(let r=1;r<=total;r++){
-      if(ROUND.stop)break;
+      if(ROUND.stop||_stopEpoch!==ep0)break;
       if(ROUND.items[r-1])continue;   // 已完成的轮次（刷新前已出片）不再重跑
       /* 每轮独立摇种子：随机模式下绝不复用上一轮种子 */
       let seed=ctx.baseSeed;
@@ -2011,7 +2012,10 @@ async function runBatch(ctx){
         adv_guide:'',adv_face:'',canvas:'',mask:'',gpu_limit:'off',refmod:''};
       try{
         const resp=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-        const j=await resp.json();if(j.err){fail(j.err);break;}
+        const j=await resp.json();
+        /* 停止正好撞上提交：后端可能已经接单，补一刀取消并整批退出 */
+        if(_stopEpoch!==ep0||ROUND.stop){try{await fetch('/api/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});}catch(e){}break;}
+        if(j.err){fail(j.err);break;}
         curId=j.job;msg(total>1?('已提交 第 '+r+'/'+total+' 次 · '+j.job):('已提交 '+j.job));
         const done=await waitJobDone(j.job);
         if(done&&done.status==='done'&&done.media&&done.media.length){
@@ -2030,7 +2034,14 @@ async function runBatch(ctx){
     if(_reloadPending){_reloadPending=false;_reloading=false;hotReload();}
   }
 };
-$('stop').onclick=async()=>{ROUND.stop=true;const r=await fetch('/api/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});msg((await r.json()).msg||'已停止');};
+$('stop').onclick=async()=>{
+  _stopEpoch++;ROUND.stop=true;
+  /* 连续生成：清掉批次续跑参数，刷新/热更新也不会偷偷把剩余轮次接上 */
+  try{localStorage.removeItem(BATCH_KEY);}catch(e){}
+  const r=await fetch('/api/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  let t='';try{t=(await r.json()).msg||'';}catch(e){}
+  msg(ROUND.total>1?('已停止整批生成（不再继续后续轮次）· '+t):(t||'已停止'));
+};
 /* 快捷键：Ctrl+Enter 运行（提示词框里也能直接按）；Ctrl+. 停止（VS Code 停止调试同款；Esc 被灯箱/画廊占用） */
 window.addEventListener('keydown',e=>{
   if(e.isComposing)return;   // 中文输入法组字中不触发
