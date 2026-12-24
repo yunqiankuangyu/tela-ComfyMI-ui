@@ -855,22 +855,21 @@ function applySizeToUI(par,val,wRaw,hRaw,modeVal){
   sel.disabled=!!customMode;
   if(mode)mode.value=customMode?'custom':'preset';
   if(box)box.style.display=customMode?'flex':'none';
-  if(hint)hint.textContent=customMode?('将使用 '+snap32(w?w.value:1024)+'×'+snap32(h?h.value:1024)+'（自动就近到 32 的倍数）'):'';
+  if(hint)hint.textContent=customMode?('将采用近似值 '+snap32(w?w.value:1024)+'×'+snap32(h?h.value:1024)+'（自动就近到 32 的倍数）'):'';
 }
 function bindSizeUI(n){
   const sel=n.el.querySelector('#size'),mode=n.el.querySelector('#sizeMode'),box=n.el.querySelector('.size-custom');if(!sel||!mode||!box)return;
   const w=box.querySelector('#sizeW'),h=box.querySelector('#sizeH'),hint=box.querySelector('.size-hint');
-  const refresh=doSnap=>{
-    if(doSnap){if(w&&w.value.trim())w.value=snap32(w.value);if(h&&h.value.trim())h.value=snap32(h.value);}
+  const refresh=()=>{
     const custom=(mode.value==='custom');
     if(custom){if(w&&!w.value.trim())w.value='1024';if(h&&!h.value.trim())h.value='1024';}
     sel.disabled=custom;
     box.style.display=custom?'flex':'none';
-    if(hint)hint.textContent=custom?('将使用 '+snap32(w?w.value:1024)+'×'+snap32(h?h.value:1024)+'（自动就近到 32 的倍数）'):'';
+    if(hint)hint.textContent=custom?('将采用近似值 '+snap32(w?w.value:1024)+'×'+snap32(h?h.value:1024)+'（自动就近到 32 的倍数）'):'';
   };
-  mode.addEventListener('change',()=>{refresh(false);autoFit(n);drawWires();});
-  [w,h].forEach(el=>{if(!el)return;el.addEventListener('input',()=>refresh(false));el.addEventListener('change',()=>{refresh(true);autoFit(n);drawWires();});});
-  refresh(false);
+  mode.addEventListener('change',()=>{refresh();autoFit(n);drawWires();});
+  [w,h].forEach(el=>{if(!el)return;el.addEventListener('input',refresh);el.addEventListener('change',()=>{refresh();autoFit(n);drawWires();});});
+  refresh();
 }
 function loraRowsEl(){const n=nodes.find(n=>n.type==='lora');return n&&n.el.querySelector('.loraRows');}
 function addLoraRow(data){
