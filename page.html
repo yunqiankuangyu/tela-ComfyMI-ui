@@ -806,9 +806,12 @@ function endResize(){
   if(!resize)return;
   const n=resize.n;resize=null;document.body.style.cursor='';
   nodeSizes[n.type]=AUTO_H[n.type]?{w:n.w}:(n.h?{w:n.w,h:n.h}:{w:n.w});saveSizes();
+  /* 草稿板按实例单独记尺寸：多个草稿板互不串味，刷新/切画布原样恢复 */
+  if(n.type==='scratch'){const rec=scratchOf(n.uid);if(rec){rec.w=n.w;rec.h=n.h||null;saveDraftSoon();}}
 }
 function resetSize(n){
   delete nodeSizes[n.type];saveSizes();
+  if(n.type==='scratch'){const rec=scratchOf(n.uid);if(rec){delete rec.w;delete rec.h;saveDraftSoon();}}
   n.w=DEF_W[n.type]||270;n.h=null;n.x=n.x;
   n.el.style.width=n.w+'px';n.el.style.height='';n.el.classList.remove('hset');
   if(AUTO_H[n.type])autoFit(n);
@@ -918,7 +921,9 @@ function removeNode(n){
   autoFitAll();drawWires();saveDraftSoon();
 }
 function addNode(type,x,y,uid){
-  const d=DEF[type],id=++nodeSeq,sv=nodeSizes[type]||{};
+  const d=DEF[type],id=++nodeSeq;
+  const rec=(type==='scratch'&&uid)?scratchOf(uid):null;
+  const sv=(rec&&(rec.w||rec.h))?rec:(nodeSizes[type]||{});
   const w=sv.w||DEF_W[type]||270,h=AUTO_H[type]?null:(sv.h||null);
   const el=document.createElement('div');el.className='node';el.dataset.type=type;
   el.style.left=x+'px';el.style.top=y+'px';el.style.width=w+'px';el.style.borderTop='2px solid '+d.color;
@@ -1685,7 +1690,10 @@ function normMode(m){
     }else{
       notes=m.notes.filter(x=>x&&typeof x==='object').map(x=>{
         let text=typeof x.text==='string'?x.text:(Array.isArray(x.notes)?x.notes.filter(t=>typeof t==='string').join('\n'):'');
-        return {uid:String(x.uid||newScratchUid()),text:String(text).slice(0,16000),x:isFinite(x.x)?+x.x:200,y:isFinite(x.y)?+x.y:260};
+        const recOut={uid:String(x.uid||newScratchUid()),text:String(text).slice(0,16000),x:isFinite(x.x)?+x.x:200,y:isFinite(x.y)?+x.y:260};
+        if(isFinite(x.w)&&x.w>0)recOut.w=+x.w;
+        if(isFinite(x.h)&&x.h>0)recOut.h=+x.h;
+        return recOut;
       }).slice(0,50);
     }
   }
@@ -1721,7 +1729,10 @@ function collectMode(){
     canvas:{pos:JSON.parse(JSON.stringify(savedPos)),view:savedView?{x:savedView.x,y:savedView.y,k:savedView.k}:null},
     notes:nodes.filter(n=>n.type==='scratch').map(n=>{
       const ta=n.el.querySelector('.draftText'),r=scratchOf(n.uid);
-      return {uid:n.uid,text:ta?ta.value:((r&&r.text)||''),x:Math.round(n.x),y:Math.round(n.y)};
+      const recOut={uid:n.uid,text:ta?ta.value:((r&&r.text)||''),x:Math.round(n.x),y:Math.round(n.y)};
+      if(n.w)recOut.w=Math.round(n.w);
+      if(n.h)recOut.h=Math.round(n.h);
+      return recOut;
     }),
     hidden:Object.assign({},HIDDEN[curPreset()]||{})};
 }
@@ -2081,7 +2092,7 @@ function applyFontSize(px,save){
   if(save!==false){try{localStorage.setItem(FONTSIZE_KEY,String(v));}catch(e){}}
 }
 let _fsInit=14;try{_fsInit=+localStorage.getItem(FONTSIZE_KEY)||14;}catch(e){}
-applyFontSize(_fsInit,false);
+applyFontSize(_fsInit,true);   /* 旧字号低于新下限时一次性规范化落盘，避免每次刷新重复钳制 */
 if($('fontSize'))$('fontSize').oninput=e=>applyFontSize(e.target.value);
 
 /* 轮询 */
