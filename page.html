@@ -88,6 +88,8 @@ header .spacer{flex:1 1 auto;min-width:4px}
 .fsctl input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:var(--acc-line)}
 .fsctl input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--node),0 1px 4px rgba(90,55,25,.28)}
 .fsctl .fsVal{font-size:11px;color:var(--mute);min-width:21px;text-align:right;font-variant-numeric:tabular-nums}
+.qbadge{display:none;font-size:11px;line-height:1;color:var(--acc-deep,var(--acc));background:var(--acc-soft);border-radius:99px;padding:4px 8px;white-space:nowrap}
+.qbadge.on{display:inline-block}
 @media (max-width:1560px){.fsctl input[type=range]{width:120px}}
 @media (max-width:1320px){.fsctl input[type=range]{width:96px}.fsctl .fsVal{display:none}}
 .draftst.ok{color:#0E9F5C;border-color:#A6E3C5;background:#F2FBF6}
@@ -514,7 +516,8 @@ html[data-theme="dark"] .setupCard .cardHd{background:linear-gradient(135deg,var
   <div class="pill"><span id="dot" class="dot idle"></span><span id="st">待机</span><span id="eta"></span></div>
   <div class="gpu"><span>显存</span><span id="gpuTxt">—/—</span><div class="bar"><i id="gpuBar"></i></div></div>
   <button class="tbtn" id="freevram">清显存</button>
-  <button class="tbtn primary" id="go" title="运行（快捷键 Ctrl+Enter）">▶ 运行</button>
+  <button class="tbtn primary" id="go" title="运行（快捷键 Ctrl+Enter）；忙时自动进入等待队列，最多 3 个">▶ 运行</button>
+  <span class="qbadge" id="qBadge" title="等待中的任务（最多 3 个），当前任务结束后依次自动开始"></span>
   <button class="tbtn" id="stop" title="停止当前任务（快捷键 Ctrl+.）">■ 停止</button>
 </header>
 
@@ -588,6 +591,35 @@ function loadRoundState(){try{const d=JSON.parse(localStorage.getItem(ROUND_KEY)
 }catch(e){}}
 function saveBatchReq(ctx){try{localStorage.setItem(BATCH_KEY,JSON.stringify(ctx));}catch(e){}}
 function loadBatchReq(){try{return JSON.parse(localStorage.getItem(BATCH_KEY)||'null');}catch(e){return null;}}
+/* 等待队列：最多 3 个任务；后端忙时点运行自动排队，当前任务结束后依次开跑（刷新/热更新不丢） */
+const QUEUE_MAX=3,QUEUE_KEY='telaUI.queue.v1';
+let QUEUE=[],_pumping=false;
+function saveQueue(){try{localStorage.setItem(QUEUE_KEY,JSON.stringify(QUEUE.slice(-QUEUE_MAX)));}catch(e){}}
+function updateQueueUI(){const b=$('qBadge');if(b){b.textContent=QUEUE.length?('队列 '+QUEUE.length+'/'+QUEUE_MAX):'';b.classList.toggle('on',QUEUE.length>0);}}
+function loadQueue(){try{const a=JSON.parse(localStorage.getItem(QUEUE_KEY)||'[]');QUEUE=Array.isArray(a)?a.slice(-QUEUE_MAX):[];}catch(e){QUEUE=[];}updateQueueUI();}
+function enqueue(ctx,label){
+  if(QUEUE.length>=QUEUE_MAX)return false;
+  QUEUE.push({ctx,label});saveQueue();updateQueueUI();return true;
+}
+function clearQueue(){QUEUE=[];saveQueue();updateQueueUI();}
+function beginCtx(ctx){
+  ROUND={batch:ctx.batch,total:ctx.rounds||1,cur:-1,items:[],view:0,stop:false,btnSig:'',shownSig:''};
+  saveBatchReq(ctx);renderRoundBtns();saveRoundState();
+}
+async function pumpQueue(){
+  if(_pumping||_batchRunning||!QUEUE.length)return;
+  _pumping=true;
+  try{
+    const s=await fetchJson('/api/status',2500);
+    if(_batchRunning)return;
+    if(s.status==='loading'||s.status==='running'||s.external)return;
+    const item=QUEUE.shift();saveQueue();updateQueueUI();
+    beginCtx(item.ctx);
+    msg('队列开始：'+(item.label||'等待任务'));
+    runBatch(item.ctx);
+  }catch(e){}
+  finally{_pumping=false;}
+}
 /* 从 /api/outputs 按 batch 回填本批次已生成的成片：哪怕热更新正好卡在出片与 showRound 之间也不会丢图 */
 async function syncBatchFromOutputs(force){
   if(ROUND.total<=1||!ROUND.batch||roundDone())return;
@@ -609,9 +641,11 @@ async function resumeBatch(){
   if(_batchRunning||ROUND.stop||ROUND.total<=1||!ROUND.batch||roundDone())return;
   const ctx=loadBatchReq();if(!ctx||ctx.batch!==ROUND.batch||ctx.rounds!==ROUND.total)return;
   try{const s=await fetchJson('/api/status',3500);
+    if(_batchRunning)return;
     if(s.status==='loading'||s.status==='running'||s.external)return;
   }catch(e){return;}
   await syncBatchFromOutputs(true);
+  if(_batchRunning)return;
   if(roundDone()){try{localStorage.removeItem(BATCH_KEY);}catch(e){}return;}
   ROUND.stop=false;ROUND.cur=-1;
   runBatch(ctx);
@@ -1988,8 +2022,6 @@ $('go').onclick=async()=>{
   repeatN=Math.max(1,Math.min(10,repeatN));
   if(q('repeat'))q('repeat').value=String(repeatN);
   const batch='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  ROUND={batch,total:repeatN,cur:-1,items:[],view:0,stop:false,btnSig:'',shownSig:''};
-  renderRoundBtns();saveRoundState();
   const loras=[];const ln=nodes.find(n=>n.type==='lora');
   if(ln)ln.el.querySelectorAll('.lora-row').forEach(row=>{
     const p=row.querySelector('.lora-path'),s=row.querySelector('.lora-strength');
@@ -2004,7 +2036,15 @@ $('go').onclick=async()=>{
   const ctx={prompt,refs,dither,size:sizeValue(par),frames:isImage?'1':(still?'1':(q('frames')?q('frames').value:'73')),
     audio:isImage?'none':(q('audio')?q('audio').value:'none'),ckpt,refsize:refSize,batch,rounds:repeatN,
     isImage,extra,loras,seedAfter,baseSeed,seed:baseSeed,usedSeeds:[]};
-  saveBatchReq(ctx);
+  /* 忙时排队：当前批次在跑或后端占用，最多等 3 个任务；满了直接拒绝 */
+  let busy=_batchRunning;
+  if(!busy){try{const st=await fetchJson('/api/status',2000);busy=(st.status==='loading'||st.status==='running'||!!st.external);}catch(e){}}
+  if(busy){
+    const label=prompt.slice(0,16)+(prompt.length>16?'…':'')+(repeatN>1?(' · '+repeatN+'次'):'');
+    if(!enqueue(ctx,label))return fail('等待队列已满（最多 '+QUEUE_MAX+' 个），请先停止或等当前任务结束');
+    return msg('已加入等待队列（'+QUEUE.length+'/'+QUEUE_MAX+'）：'+label+'，当前任务结束后自动开始');
+  }
+  beginCtx(ctx);
   return runBatch(ctx);
 };
 /* 串行执行批次：从第一个空位继续，已完成轮次跳过；刷新/热更新后由 resumeBatch 续跑 */
@@ -2051,16 +2091,19 @@ async function runBatch(ctx){
     await syncBatchFromOutputs(true);
     if(roundDone()){try{localStorage.removeItem(BATCH_KEY);}catch(e){}}
     if(ctx.seedAfter!=='fixed')saveDraftSoon();
-    if(_reloadPending){_reloadPending=false;_reloading=false;hotReload();}
+    if(_reloadPending){_reloadPending=false;_reloading=false;hotReload();return;}
+    pumpQueue();   /* 当前批次结束，接着跑等待队列里的下一个任务 */
   }
 };
 $('stop').onclick=async()=>{
   _stopEpoch++;ROUND.stop=true;
+  const hadQ=QUEUE.length;clearQueue();
   /* 连续生成：清掉批次续跑参数，刷新/热更新也不会偷偷把剩余轮次接上 */
   try{localStorage.removeItem(BATCH_KEY);}catch(e){}
   const r=await fetch('/api/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   let t='';try{t=(await r.json()).msg||'';}catch(e){}
-  msg(ROUND.total>1?('已停止整批生成（不再继续后续轮次）· '+t):(t||'已停止'));
+  const base=ROUND.total>1?('已停止整批生成（不再继续后续轮次）'):(t||'已停止');
+  msg(base+(hadQ?('，并清空 '+hadQ+' 个等待任务'):(ROUND.total>1?(' · '+t):'')));
 };
 /* 快捷键：Ctrl+Enter 运行（提示词框里也能直接按）；Ctrl+. 停止（VS Code 停止调试同款；Esc 被灯箱/画廊占用） */
 window.addEventListener('keydown',e=>{
@@ -2207,6 +2250,8 @@ async function poll(){try{const j=await fetchJson('/api/status',3500);
     syncBatchFromOutputs();
     if(!_batchRunning&&(j.status==='done'||j.status==='idle'||j.status==='error'))resumeBatch();
   }
+  /* 后端空闲时驱动等待队列（含外部任务结束后的自动接力） */
+  if(!_batchRunning&&QUEUE.length&&(j.status==='done'||j.status==='idle'||j.status==='error'))pumpQueue();
 }catch(e){}}
 async function pollGpu(){try{const g=await fetchJson('/api/gpu',3500);
   const cap=g.vram_gb||Math.round((g.total||0)/1024);
@@ -2374,8 +2419,10 @@ let APP_STARTED=false;
 function startApp(){
   if(APP_STARTED)return;APP_STARTED=true;
   loadRoundState();
+  loadQueue();
   boot();
   resumeBatch();   // 刷新后若还有未完成轮次，自动续跑
+  pumpQueue();     // 刷新后若还有等待任务，后端空闲时自动开跑
   setInterval(renderTime,250);
   pollLoop();pollGpu();pollGpuLoop();loadJobsLoop();
 }
