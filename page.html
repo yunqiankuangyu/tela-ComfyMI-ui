@@ -833,11 +833,18 @@ async function refSizeValue(m,v){
 }
 function snap32(v){const n=parseInt(v,10);return Math.max(32,Math.round((isFinite(n)?n:32)/32)*32);}
 function parseSize(v){const m=String(v||'').match(/^(\d+)\s*[xX×]\s*(\d+)$/);return m?[+m[1],+m[2]]:null;}
+function sizeHintText(w,h){
+  const wv=(w?w.value:'').trim(),hv=(h?h.value:'').trim();
+  if(!wv||!hv)return '宽高留空则不指定尺寸，按引擎默认';
+  return '将采用近似值 '+snap32(wv)+'×'+snap32(hv)+'（自动就近到 32 的倍数）';
+}
 function sizeValue(par){
   const sel=par&&par.el.querySelector('#size'),mode=par&&par.el.querySelector('#sizeMode');if(!sel)return '';
   if(mode&&mode.value==='custom'){
     const box=par.el.querySelector('.size-custom'),w=box&&box.querySelector('#sizeW'),h=box&&box.querySelector('#sizeH');
-    return snap32(w?w.value:1024)+'x'+snap32(h?h.value:1024);
+    const wv=(w?w.value:'').trim(),hv=(h?h.value:'').trim();
+    if(!wv||!hv)return 'auto';
+    return snap32(wv)+'x'+snap32(hv);
   }
   return sel.value;
 }
@@ -848,24 +855,23 @@ function applySizeToUI(par,val,wRaw,hRaw,modeVal){
   const hasPreset=!!(val&&[...sel.options].some(o=>o.value===String(val)));
   const explicitCustom=(wRaw!==undefined&&wRaw!==null)||(hRaw!==undefined&&hRaw!==null)||modeVal==='custom'||val==='custom';
   const customMode=explicitCustom||(!hasPreset&&!!parsed);
-  if(wRaw===undefined||wRaw===null)wRaw=parsed?parsed[0]:(w?w.value:1024);
-  if(hRaw===undefined||hRaw===null)hRaw=parsed?parsed[1]:(h?h.value:1024);
+  if(wRaw===undefined||wRaw===null)wRaw=parsed?parsed[0]:(w?w.value:'');
+  if(hRaw===undefined||hRaw===null)hRaw=parsed?parsed[1]:(h?h.value:'');
   if(w)w.value=String(wRaw);if(h)h.value=String(hRaw);
   if(!customMode&&hasPreset)sel.value=String(val);
   sel.disabled=!!customMode;
   if(mode)mode.value=customMode?'custom':'preset';
   if(box)box.style.display=customMode?'flex':'none';
-  if(hint)hint.textContent=customMode?('将采用近似值 '+snap32(w?w.value:1024)+'×'+snap32(h?h.value:1024)+'（自动就近到 32 的倍数）'):'';
+  if(hint)hint.textContent=customMode?sizeHintText(w,h):'';
 }
 function bindSizeUI(n){
   const sel=n.el.querySelector('#size'),mode=n.el.querySelector('#sizeMode'),box=n.el.querySelector('.size-custom');if(!sel||!mode||!box)return;
   const w=box.querySelector('#sizeW'),h=box.querySelector('#sizeH'),hint=box.querySelector('.size-hint');
   const refresh=()=>{
     const custom=(mode.value==='custom');
-    if(custom){if(w&&!w.value.trim())w.value='1024';if(h&&!h.value.trim())h.value='1024';}
     sel.disabled=custom;
     box.style.display=custom?'flex':'none';
-    if(hint)hint.textContent=custom?('将采用近似值 '+snap32(w?w.value:1024)+'×'+snap32(h?h.value:1024)+'（自动就近到 32 的倍数）'):'';
+    if(hint)hint.textContent=custom?sizeHintText(w,h):'';
   };
   mode.addEventListener('change',()=>{refresh();autoFit(n);drawWires();});
   [w,h].forEach(el=>{if(!el)return;el.addEventListener('input',refresh);el.addEventListener('change',()=>{refresh();autoFit(n);drawWires();});});
