@@ -26,7 +26,7 @@
   --c-image:#D08C22;--c-image-deep:#875600;--c-image-soft:#FFF3DA;--c-image-soft2:#FFE7BC;--c-image-line:#F0D49B;--c-image-wash:#FFFAF0;--c-image-glow:rgba(208,140,34,.18);
   --c-lora:#B8783C;--c-lora-deep:#7A4710;--c-lora-soft:#FFF0E2;--c-lora-soft2:#F8DFC5;--c-lora-line:#E8C9A6;--c-lora-wash:#FFF8F1;--c-lora-glow:rgba(184,120,60,.18);
   --wire-halo:#E9C9A8;
-  --tafs:13px;
+  --tafs:14px;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -466,7 +466,7 @@ html[data-theme="dark"] .gitem.on{box-shadow:0 2px 8px rgba(255,122,26,.12)}
 html[data-theme="dark"] #setupGate{background:rgba(0,0,0,.62)}
 html[data-theme="dark"] .setupCard .cardHd{background:linear-gradient(135deg,var(--xm-50),var(--xm-75))}
 </style>
-<script>try{if(localStorage.getItem('telaUI.theme.v1')==='dark')document.documentElement.dataset.theme='dark';const _fs=+localStorage.getItem('telaUI.fontSize.v1');if(_fs>=11&&_fs<=28)document.documentElement.style.setProperty('--tafs',_fs+'px');}catch(e){}</script>
+<script>try{if(localStorage.getItem('telaUI.theme.v1')==='dark')document.documentElement.dataset.theme='dark';const _fs=+localStorage.getItem('telaUI.fontSize.v1');if(_fs>=14&&_fs<=28)document.documentElement.style.setProperty('--tafs',_fs+'px');}catch(e){}</script>
 </head>
 <body>
 <div id="setupGate">
@@ -507,7 +507,7 @@ html[data-theme="dark"] .setupCard .cardHd{background:linear-gradient(135deg,var
   <button class="tbtn" id="galBtn" title="成片：点击向下展开 / 点击外部或 Esc 收起">▦ 成片</button>
   <span class="draftst" id="draftState" title="提示词、参考素材、生成参数、高级参数会自动保存为草稿（存在本地 draft.json + 浏览器），下次打开自动恢复；点左下「↺」会重置并清空草稿">草稿 · 自动保存</span>
   <button class="tbtn" id="themeBtn" title="切换浅色 / 暗色主题">🌙 暗色</button>
-  <div class="fsctl" title="拖动调节提示词、草稿板等文本区域的字号（11~28px）"><span class="fsA">A</span><input id="fontSize" type="range" min="11" max="28" step="1" value="13" aria-label="文本字号"><span class="fsA big">A</span><span class="fsVal" id="fsVal">13</span></div>
+  <div class="fsctl" title="拖动调节提示词、草稿板等文本区域的字号（14~28px）"><span class="fsA">A</span><input id="fontSize" type="range" min="14" max="28" step="1" value="14" aria-label="文本字号"><span class="fsA big">A</span><span class="fsVal" id="fsVal">14</span></div>
   <div class="spacer"></div>
   <div class="pill"><span id="dot" class="dot idle"></span><span id="st">待机</span><span id="eta"></span></div>
   <div class="gpu"><span>显存</span><span id="gpuTxt">—/—</span><div class="bar"><i id="gpuBar"></i></div></div>
@@ -2071,16 +2071,16 @@ if($('themeBtn'))$('themeBtn').onclick=()=>{
   applyTheme(next);
   msg(next==='dark'?'已切换为暗色主题':'已切换为浅色主题');
 };
-/* 文本字号：滑块调节提示词 / 草稿板等文本区字号（11~28px），记忆在 localStorage */
+/* 文本字号：滑块调节提示词 / 草稿板等文本区字号（14~28px），记忆在 localStorage */
 const FONTSIZE_KEY='telaUI.fontSize.v1';
 function applyFontSize(px,save){
-  const v=Math.min(28,Math.max(11,Math.round(+px||13)));
+  const v=Math.min(28,Math.max(14,Math.round(+px||14)));
   document.documentElement.style.setProperty('--tafs',v+'px');
   const s=$('fontSize');if(s)s.value=String(v);
   const l=$('fsVal');if(l)l.textContent=String(v);
   if(save!==false){try{localStorage.setItem(FONTSIZE_KEY,String(v));}catch(e){}}
 }
-let _fsInit=13;try{_fsInit=+localStorage.getItem(FONTSIZE_KEY)||13;}catch(e){}
+let _fsInit=14;try{_fsInit=+localStorage.getItem(FONTSIZE_KEY)||14;}catch(e){}
 applyFontSize(_fsInit,false);
 if($('fontSize'))$('fontSize').oninput=e=>applyFontSize(e.target.value);
 
