@@ -573,7 +573,13 @@ let JOB={status:'idle',lines:[]},curId=null;
 let ROUND={batch:'',total:1,cur:-1,items:[],view:0,stop:false,btnSig:'',shownSig:''};
 const ROUND_KEY='telaUI.round.v1';   // 轮次结果落盘：页面刷新/热更新后仍能切换查看刚才的 N 次成片
 const BATCH_KEY='telaUI.batchreq.v1'; // 批次参数落盘：刷新后自动续跑剩余轮次，不被发版/热更新掐断
-let _batchRunning=false,_batchSyncAt=0;
+let _batchRunning=false,_batchSyncAt=0,_batchSyncing=false;
+/* 稀疏数组上 every(Boolean) 会跳过空位：只填了前 N-1 轮也会误报「全部完成」，必须按轮次逐个检查 */
+function roundDone(){
+  if(ROUND.total<=1)return true;
+  for(let i=0;i<ROUND.total;i++)if(!ROUND.items[i])return false;
+  return true;
+}
 function saveRoundState(){try{localStorage.setItem(ROUND_KEY,JSON.stringify({batch:ROUND.batch,total:ROUND.total,items:ROUND.items,view:ROUND.view}));}catch(e){}}
 function loadRoundState(){try{const d=JSON.parse(localStorage.getItem(ROUND_KEY)||'null');
   if(d&&d.total>1&&Array.isArray(d.items))ROUND={batch:d.batch||'',total:d.total,cur:-1,items:d.items,view:d.view||0,stop:false,btnSig:'',shownSig:''};
@@ -581,9 +587,10 @@ function loadRoundState(){try{const d=JSON.parse(localStorage.getItem(ROUND_KEY)
 function saveBatchReq(ctx){try{localStorage.setItem(BATCH_KEY,JSON.stringify(ctx));}catch(e){}}
 function loadBatchReq(){try{return JSON.parse(localStorage.getItem(BATCH_KEY)||'null');}catch(e){return null;}}
 /* 从 /api/outputs 按 batch 回填本批次已生成的成片：哪怕热更新正好卡在出片与 showRound 之间也不会丢图 */
-async function syncBatchFromOutputs(){
-  if(ROUND.total<=1||!ROUND.batch||ROUND.items.every(Boolean))return;
-  const now=Date.now();if(now-_batchSyncAt<2000)return;_batchSyncAt=now;
+async function syncBatchFromOutputs(force){
+  if(ROUND.total<=1||!ROUND.batch||roundDone())return;
+  const now=Date.now();if(!force&&(_batchSyncing||now-_batchSyncAt<1000))return;
+  _batchSyncing=true;_batchSyncAt=now;
   try{const j=await fetchJson('/api/outputs',3500);
     let changed=false;
     for(const it of (j.items||[])){
@@ -593,16 +600,17 @@ async function syncBatchFromOutputs(){
     }
     if(changed){saveRoundState();renderRoundBtns();showRound(ROUND.view);}
   }catch(e){}
+  finally{_batchSyncing=false;}
 }
 /* 刷新/热更新后续跑未完成批次（仅当后端空闲时；后端忙则等 poll 检测到 done 再续） */
 async function resumeBatch(){
-  if(_batchRunning||ROUND.total<=1||!ROUND.batch||ROUND.items.every(Boolean))return;
+  if(_batchRunning||ROUND.total<=1||!ROUND.batch||roundDone())return;
   const ctx=loadBatchReq();if(!ctx||ctx.batch!==ROUND.batch||ctx.rounds!==ROUND.total)return;
   try{const s=await fetchJson('/api/status',3500);
     if(s.status==='loading'||s.status==='running'||s.external)return;
   }catch(e){return;}
-  await syncBatchFromOutputs();
-  if(ROUND.items.every(Boolean)){try{localStorage.removeItem(BATCH_KEY);}catch(e){}return;}
+  await syncBatchFromOutputs(true);
+  if(roundDone()){try{localStorage.removeItem(BATCH_KEY);}catch(e){}return;}
   ROUND.stop=false;ROUND.cur=-1;
   runBatch(ctx);
 }
@@ -1994,7 +2002,9 @@ async function runBatch(ctx){
     }
   }finally{
     ROUND.cur=-1;_batchRunning=false;saveRoundState();
-    if(ROUND.items.every(Boolean)){try{localStorage.removeItem(BATCH_KEY);}catch(e){}}
+    /* 最后一轮落盘与 waitJobDone 可能错开：强制从 /api/outputs 回填一次，再判是否全完成 */
+    await syncBatchFromOutputs(true);
+    if(roundDone()){try{localStorage.removeItem(BATCH_KEY);}catch(e){}}
     if(ctx.seedAfter!=='fixed')saveDraftSoon();
     if(_reloadPending){_reloadPending=false;_reloading=false;hotReload();}
   }
@@ -2073,7 +2083,7 @@ let _reloadPending=false;
 function hotReload(){
   try{if(draftDirty||draftTimer)saveDraftNow({beacon:true});}catch(e){}
   /* 批次未跑完时不刷新页面，否则 JS 循环被掐断、后续轮次全丢；等本批跑完再刷 */
-  if(ROUND.total>1&&(ROUND.cur>=0||_batchRunning||!ROUND.items.every(Boolean))){
+  if(ROUND.total>1&&(ROUND.cur>=0||_batchRunning||!roundDone())){
     _reloadPending=true;try{setDraftState('页面已更新，本批生成结束后自动刷新','ok');}catch(e){}return;
   }
   if(_reloading)return;_reloading=true;
@@ -2141,7 +2151,7 @@ async function poll(){try{const j=await fetchJson('/api/status',3500);
     }
   }
   /* 多轮批次：回填已有成片（含热更新卡在出片瞬间的那一张），后端空闲时自动续跑剩余轮次 */
-  if(ROUND.total>1&&!ROUND.items.every(Boolean)){
+  if(ROUND.total>1&&!roundDone()){
     syncBatchFromOutputs();
     if(!_batchRunning&&(j.status==='done'||j.status==='idle'||j.status==='error'))resumeBatch();
   }
