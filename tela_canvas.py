@@ -4,7 +4,7 @@ TELA 画布 —— 本地网页版 tela 引擎出片台
 拖入图片/视频 -> 填提示词 -> 点生成 -> 直接调用 tela.exe render 出片
 纯标准库；装了 Pillow 时自动用它生成参考图的无损等比例缩略图（/thumb/），没有也能跑，默认 127.0.0.1:8900
 """
-import json, mimetypes, os, re, shutil, subprocess, sys, threading, time, traceback, urllib.parse, webbrowser
+import glob, json, mimetypes, os, re, shutil, subprocess, sys, threading, time, traceback, urllib.parse, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime
 mimetypes.add_type("image/webp", ".webp")
@@ -394,8 +394,13 @@ def load_index():
 
 def save_index(items):
     try:
+        seen = {}
+        for it in items:
+            k = it.get("id")
+            if k:
+                seen[k] = it
         with open(JOBS_INDEX, "w", encoding="utf-8") as f:
-            json.dump(items[-60:], f, ensure_ascii=False, indent=1)
+            json.dump(sorted(seen.values(), key=lambda x: x.get("started") or 0)[-60:], f, ensure_ascii=False, indent=1)
     except Exception:
         pass
 
@@ -429,6 +434,51 @@ def index_update(jid, **kw):
                     JOB[k] = kw[k]
 
 
+def find_output_for_log(fp, tag, txt=None):
+    """按日志中的成片路径 + 输出目录通配，找回这条任务实际生成的 png/mp4（兼容批次 _rN 命名）"""
+    if txt is None:
+        try:
+            with open(fp, "r", encoding="utf-8", errors="replace") as f:
+                txt = f.read()
+        except Exception:
+            txt = ""
+    for pat in (r"成片已生成[:：]\s*([^\r\n(]+?\.(?:png|mp4))", r"\bout=([^\s]+\.(?:png|mp4))"):
+        m = re.search(pat, txt or "")
+        if m:
+            p = m.group(1).strip()
+            if os.path.isfile(p):
+                return p
+    try:
+        for ext in ("png", "mp4"):
+            hits = sorted(glob.glob(os.path.join(OUT_DIR, "ui_" + tag + "*_r*." + ext)) +
+                          glob.glob(os.path.join(OUT_DIR, "ui_" + tag + "." + ext)),
+                          key=os.path.getmtime)
+            if hits:
+                return hits[-1]
+    except Exception:
+        pass
+    return None
+
+
+def repair_error_outputs(items):
+    """旧版按 ui_<tag>.mp4 判完成，把批次 PNG 全误标 error；按实际成片回填修复"""
+    changed = False
+    for it in items:
+        if it.get("status") != "error" or it.get("out"):
+            continue
+        fp = it.get("log") or ""
+        if not fp or not os.path.isfile(fp):
+            continue
+        jid = os.path.basename(fp)[:-4]
+        m = re.match(r"(\d{8}_\d{6})(?:_\d+)?$", jid)
+        tag = m.group(1) if m else jid
+        outp = find_output_for_log(fp, tag)
+        if outp:
+            it.update(status="done", out=outp, code=0, ended=os.path.getmtime(outp))
+            changed = True
+    return changed
+
+
 def reconcile_index(items):
     """把早就死掉、却还挂着的 loading 旧任务标成中断，别一直显示装载中"""
     now = time.time()
@@ -436,7 +486,7 @@ def reconcile_index(items):
     with LOCK:
         tracked = JOB.get("id")
         active = JOB.get("status") in ("loading", "running")
-    changed = False
+    changed = repair_error_outputs(items)
     for it in items:
         if it.get("status") not in ("loading", "running"):
             continue
@@ -482,19 +532,28 @@ def tela_running():
 def sync_index_from_disk():
     """把磁盘上已有的任务日志补进任务列表（服务重启/被别人跑过的任务也能看到）"""
     items = load_index()
-    known = set(it.get("id") for it in items)
-    changed = False
+    # 自愈旧版重复追加造成的同 id 污染（旧版拿带 .log 的文件名比无后缀 id，永远比不中）
+    seen = {}
+    for it in items:
+        k = it.get("id")
+        if k:
+            seen[k] = it
+    changed = len(seen) != len(items)
+    items = list(seen.values())
+    known = set(seen)
     try:
-        for fn in os.listdir(JOBS_DIR):
-            if not fn.endswith(".log") or fn in known:
-                continue
+        # 只补最近 60 条日志，且按文件名倒序稳定扫描；避免 60 条上限反复丢弃/回补造成列表抖动
+        logs = sorted((fn for fn in os.listdir(JOBS_DIR) if fn.endswith(".log")), reverse=True)[:60]
+        for fn in logs:
             jid = fn[:-4]
+            if jid in known:
+                continue
             fp = os.path.join(JOBS_DIR, fn)
             st = os.stat(fp)
             m = re.match(r"(\d{8}_\d{6})(?:_\d+)?$", jid)
             tag = m.group(1) if m else jid
-            outp = os.path.join(OUT_DIR, "ui_" + tag + ".mp4")
             frames, mp, sec = None, None, None
+            txt = ""
             try:
                 with open(fp, "r", encoding="utf-8", errors="replace") as f:
                     txt = f.read()
@@ -505,22 +564,21 @@ def sync_index_from_disk():
                     sec = float(r2.group(3))
             except Exception:
                 pass
-            done = os.path.exists(outp)
+            outp = find_output_for_log(fp, tag, txt)
+            done = bool(outp)
             label = ""
             if frames:
                 label = "%d 帧 · %.2fMP" % (frames, mp)
-            other = [it for it in items if it.get("log") == fp]
-            if other:
-                continue
             items.append({"id": jid, "started": st.st_ctime, "ended": st.st_mtime,
                           "status": "done" if done else "error",
                           "label": (label + " · 历史记录").strip(" ·") or "历史任务",
-                          "frames": frames, "mp": mp, "out": outp if done else None,
+                          "frames": frames, "mp": mp, "out": outp,
                           "log": fp, "code": 0 if done else None, "sec": sec})
             changed = True
     except Exception:
         pass
     if changed:
+        items.sort(key=lambda x: x.get("started") or 0)
         save_index(items)
     return items
 
