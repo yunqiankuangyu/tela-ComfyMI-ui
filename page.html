@@ -123,6 +123,16 @@ html[data-theme="dark"] .qbadge{background:#352C27;border-color:#6B4B34;box-shad
 .node .hd .ic{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 3px rgba(255,255,255,.72),0 0 0 4px var(--c-line,var(--bd))}
 .node .hd .ttl{flex:1;color:#2A1B11}
 .node .hd .num{font-size:10px;color:var(--c-deep,var(--mute));opacity:.55;font-weight:500}
+/* 胶囊旁路开关：关时圆靠左（忽略本节点参数），开时圆靠右（正常参与） */
+.node .hd .nbyp{flex:0 0 auto;display:inline-flex;align-items:center;width:30px;height:16px;padding:2px;border:1px solid var(--c-line,var(--bd));
+  border-radius:99px;background:var(--c-soft,var(--xm-100));cursor:pointer;transition:background .18s,border-color .18s,opacity .15s}
+.node .hd .nbyp .knob{width:10px;height:10px;border-radius:50%;background:var(--mute);transform:translateX(0);transition:transform .18s,background .18s}
+.node:not(.bypassed) .hd .nbyp{background:var(--acc-soft);border-color:var(--acc-line,var(--acc))}
+.node:not(.bypassed) .hd .nbyp .knob{background:var(--acc);transform:translateX(14px)}
+.node .hd .nbyp:hover{opacity:.8}
+.node.bypassed .hd .ic{opacity:.35}
+.node.bypassed .hd .ttl{opacity:.55;text-decoration:line-through}
+.node.bypassed .bd,.node.bypassed .btmbar{opacity:.4;filter:grayscale(.6)}
 .node .hd .ndel{margin-left:2px;flex:0 0 auto;width:19px;height:19px;padding:0;border:0;border-radius:6px;background:transparent;
   color:var(--mute);font-size:15px;line-height:1;cursor:pointer;opacity:0;transition:opacity .15s,background .15s,color .15s}
 .node:hover .hd .ndel{opacity:.5}
@@ -772,11 +782,11 @@ function applyVramCap(cap){
 const DEF={
   ref:{title:'参考素材',color:'var(--c-ref)',in:[],out:['media'],build:n=>`<div class="dropzone" data-act="pick">＋ 点击拖入图片 / 视频 / 音频<br><span style="opacity:.7">&lt;Picture 1&gt; · &lt;Video 1&gt; · &lt;Audio 1&gt;</span></div><div class="miniMedia" id="mm_${n.id}"></div><div class="hint footnote">第一张人物图 = &lt;Picture 1&gt;</div>`},
   prompt:{title:'提示词',color:'var(--c-prompt)',in:['media'],out:['prompt'],build:n=>`<textarea id="prompt" placeholder="描述画面…"></textarea><div class="pbar"><div id="tagbtns"></div><button class="tbtn" data-act="clrp" style="font-size:11px;padding:4px 10px;flex:0 0 auto" title="清空提示词">清空</button></div>`},
-  param:{title:'生成参数',color:'var(--c-param)',in:['prompt'],out:['params'],build:n=>`<div class="row row-sizeframes"><div><label title="输出画面分辨率，像素越大越清晰、越占显存">尺寸</label><div class="size-select"><select id="size" title="输出画面分辨率，像素越大越清晰、越占显存"><option value="576x1024" selected>576×1024 竖</option><option value="736x1312">736×1312 竖</option><option value="1024x576">1024×576 横</option><option value="1280x704">1280×704 横</option><option value="1344x768">1344×768 横</option><option value="3840x2560">3840×2560 大图</option></select><select id="sizeMode" title="尺寸来源：预设 / 自定义"><option value="preset">预设</option><option value="custom">自定义</option></select></div><div class="size-custom"><input id="sizeW" inputmode="numeric" placeholder="宽" title="自定义输出宽度（像素）"><span class="sep">×</span><input id="sizeH" inputmode="numeric" placeholder="高" title="自定义输出高度（像素）"><button type="button" class="size-swap" title="交换宽高">⇄</button><span class="size-hint"></span></div></div><div><label title="生成视频的帧数，帧数越多时长越长、越占显存">帧数</label><select id="frames" title="生成视频的帧数，帧数越多时长越长、越占显存"><option value="56">56 · 2.3s</option><option value="73" selected>73 · 3.0s</option><option value="124">124 · 5.2s</option><option value="158">158 · 6.6s</option><option value="243">243 · 10.1s</option></select></div></div><div><label title="随机种子：相同种子与参数可复现同一结果">种子</label><div class="seedrow"><input id="seed" value="42" inputmode="numeric" autocomplete="off" title="随机种子：相同种子与参数可复现同一结果"><select id="seedAfter" title="生成后种子怎么变（同 ComfyUI）：固定 / 随机 / +1 / −1"><option value="fixed">固定</option><option value="random" selected>随机</option><option value="inc">+1</option><option value="dec">−1</option></select><button type="button" id="seedDice" title="立刻随机一个种子">🎲</button></div></div><div class="row"><div><label title="重复轮次：一次运行连续生成 N 次；种子为随机时每轮都会重新随机，不会重复同一颗种子">重复轮次</label><input id="repeat" type="number" min="1" max="10" value="1" inputmode="numeric" title="连续生成次数（1~10）；种子为随机时每轮重新摇种子"></div></div><div class="row"><div><label title="成片音轨：静音无声音；引擎出声由模型同步生成">声音</label><select id="audio" title="成片音轨：静音无声音；引擎出声由模型同步生成"><option value="none" selected>静音</option><option value="generate">引擎出声</option></select></div></div><div class="row"><div><label title="参考图送入模型的分辨率：orig=按原图像素送入，不缩放（几像素细节保留最好，但显存吃紧）；tela 0.5.23 的 :max 是引擎最高档——短边最多 2048、不放大（短边≤2048 时即原图，超过才缩小），没有“原图完全不缩放”修饰符；match=缩到输出尺寸；0.92mp/0.6mp=降采样省显存。都不改变最终输出清晰度。">参考图分辨率</label><select id="refsize" title="orig 原图不压缩（显存吃紧）/ max 引擎最高（短边≤2048）/ match 适配输出 / 0.92mp、0.6mp 降采样省显存"><option value="orig">原图（不压缩）</option><option value="max">最高(max，短边≤2048)</option><option value="match">适配输出</option><option value="0.92mp" selected>0.92MP</option><option value="0.6mp">0.6MP（省显存）</option></select></div><div><label title="限制推理可用显存档位，显存不足时调低">显存</label>${vramOpts('7gb')}</div></div><label class="chk"><input type="checkbox" id="turboMode"> 静态出图（--frames 1）</label>`},
-  imageParam:{title:'图片生成参数',color:'var(--c-image)',in:['prompt','lora'],out:['params'],build:n=>`<div><label title="输出画面分辨率，像素越大越清晰、越占显存">尺寸</label><div class="size-select"><select id="size" title="输出画面分辨率，像素越大越清晰、越占显存"><option value="768x768">768×768 方图</option><option value="1024x1024" selected>1024×1024 方图</option><option value="896x1152">896×1152 竖图</option><option value="1152x896">1152×896 横图</option><option value="576x1024">576×1024 竖</option><option value="1024x576">1024×576 横</option><option value="1280x704">1280×704 横</option><option value="1344x768">1344×768 横</option><option value="3840x2560">3840×2560 大图</option></select><select id="sizeMode" title="尺寸来源：预设 / 自定义"><option value="preset">预设</option><option value="custom">自定义</option></select></div><div class="size-custom"><input id="sizeW" inputmode="numeric" placeholder="宽" title="自定义输出宽度（像素）"><span class="sep">×</span><input id="sizeH" inputmode="numeric" placeholder="高" title="自定义输出高度（像素）"><button type="button" class="size-swap" title="交换宽高">⇄</button><span class="size-hint"></span></div></div><div><label title="随机种子：相同种子与参数可复现同一结果">种子</label><div class="seedrow"><input id="seed" value="42" inputmode="numeric" autocomplete="off" title="随机种子：相同种子与参数可复现同一结果"><select id="seedAfter" title="生成后种子怎么变（同 ComfyUI）：固定 / 随机 / +1 / −1"><option value="fixed">固定</option><option value="random" selected>随机</option><option value="inc">+1</option><option value="dec">−1</option></select><button type="button" id="seedDice" title="立刻随机一个种子">🎲</button></div></div><div class="row"><div><label title="重复轮次：一次运行连续生成 N 次；种子为随机时每轮都会重新随机，不会重复同一颗种子">重复轮次</label><input id="repeat" type="number" min="1" max="10" value="1" inputmode="numeric" title="连续生成次数（1~10）；种子为随机时每轮重新摇种子"></div></div><div class="row"><div class="img-ref"><label title="参考图送入模型的分辨率：orig=按原图像素送入，不缩放（几像素细节保留最好，但显存吃紧）；tela 0.5.23 的 :max 是引擎最高档——短边最多 2048、不放大（短边≤2048 时即原图，超过才缩小），没有“原图完全不缩放”修饰符；match=缩到输出尺寸；0.92mp/0.6mp=降采样省显存。都不改变最终输出清晰度。">参考图分辨率</label><select id="refsize" title="orig 原图不压缩（显存吃紧）/ max 引擎最高（短边≤2048）/ match 适配输出 / 0.92mp、0.6mp 降采样省显存"><option value="orig" selected>原图（不压缩）</option><option value="max">最高(max，短边≤2048)</option><option value="match">适配输出</option><option value="0.92mp">0.92MP</option><option value="0.6mp">0.6MP（省显存）</option></select></div><div><label title="限制推理可用显存档位，显存不足时调低">显存</label>${vramOpts('7gb')}</div></div>`},
+  param:{title:'生成参数',color:'var(--c-param)',in:['prompt'],out:['params'],build:n=>`<div class="row row-sizeframes"><div><label title="输出画面分辨率，像素越大越清晰、越占显存">尺寸</label><div class="size-select"><select id="size" title="输出画面分辨率，像素越大越清晰、越占显存"><option value="576x1024" selected>576×1024 竖</option><option value="736x1312">736×1312 竖</option><option value="1024x576">1024×576 横</option><option value="1280x704">1280×704 横</option><option value="1344x768">1344×768 横</option><option value="3840x2560">3840×2560 大图</option></select><select id="sizeMode" title="尺寸来源：预设 / 自定义"><option value="preset">预设</option><option value="custom">自定义</option></select></div><div class="size-custom"><input id="sizeW" inputmode="numeric" placeholder="宽" title="自定义输出宽度（像素）"><span class="sep">×</span><input id="sizeH" inputmode="numeric" placeholder="高" title="自定义输出高度（像素）"><button type="button" class="size-swap" title="交换宽高">⇄</button><span class="size-hint"></span></div></div><div><label title="生成视频的帧数，帧数越多时长越长、越占显存">帧数</label><select id="frames" title="生成视频的帧数，帧数越多时长越长、越占显存"><option value="56">56 · 2.3s</option><option value="73" selected>73 · 3.0s</option><option value="124">124 · 5.2s</option><option value="158">158 · 6.6s</option><option value="243">243 · 10.1s</option></select></div></div><div><label title="随机种子：相同种子与参数可复现同一结果">种子</label><div class="seedrow"><input id="seed" value="42" inputmode="numeric" autocomplete="off" title="随机种子：相同种子与参数可复现同一结果"><select id="seedAfter" title="生成后种子怎么变（同 ComfyUI）：固定 / 随机 / +1 / −1"><option value="fixed">固定</option><option value="random" selected>随机</option><option value="inc">+1</option><option value="dec">−1</option></select><button type="button" id="seedDice" title="立刻随机一个种子">🎲</button></div></div><div class="row"><div><label title="重复轮次：一次运行连续生成 N 次；种子为随机时每轮都会重新随机，不会重复同一颗种子">重复轮次</label><input id="repeat" type="number" min="1" max="10" value="1" inputmode="numeric" title="连续生成次数（1~10）；种子为随机时每轮重新摇种子"></div></div><div class="row"><div><label title="成片音轨：静音无声音；引擎出声由模型同步生成">声音</label><select id="audio" title="成片音轨：静音无声音；引擎出声由模型同步生成"><option value="none" selected>静音</option><option value="generate">引擎出声</option></select></div></div><div class="row"><div><label title="参考图送入模型的分辨率：orig=按原图像素送入，不缩放（几像素细节保留最好，但显存吃紧）；match=缩到输出尺寸；1.5mp/1.2mp/0.92mp/0.6mp/0.45mp/0.3mp=降采样省显存。都不改变最终输出清晰度。">参考图分辨率</label><select id="refsize" title="orig 原图不压缩（显存吃紧）/ match 适配输出 / 1.5mp、1.2mp、0.92mp、0.6mp、0.45mp、0.3mp 降采样省显存"><option value="orig">原图（不压缩）</option><option value="match">适配输出</option><option value="1.5mp">1.5MP</option><option value="1.2mp">1.2MP</option><option value="0.92mp" selected>0.92MP</option><option value="0.6mp">0.6MP（省显存）</option><option value="0.45mp">0.45MP</option><option value="0.3mp">0.3MP</option></select></div><div><label title="限制推理可用显存档位，显存不足时调低">显存</label>${vramOpts('7gb')}</div></div><label class="chk"><input type="checkbox" id="turboMode"> 静态出图（--frames 1）</label>`},
+  imageParam:{title:'图片生成参数',color:'var(--c-image)',in:['prompt','lora'],out:['params'],build:n=>`<div><label title="输出画面分辨率，像素越大越清晰、越占显存">尺寸</label><div class="size-select"><select id="size" title="输出画面分辨率，像素越大越清晰、越占显存"><option value="768x768">768×768 方图</option><option value="1024x1024" selected>1024×1024 方图</option><option value="896x1152">896×1152 竖图</option><option value="1152x896">1152×896 横图</option><option value="576x1024">576×1024 竖</option><option value="1024x576">1024×576 横</option><option value="1280x704">1280×704 横</option><option value="1344x768">1344×768 横</option><option value="3840x2560">3840×2560 大图</option></select><select id="sizeMode" title="尺寸来源：预设 / 自定义"><option value="preset">预设</option><option value="custom">自定义</option></select></div><div class="size-custom"><input id="sizeW" inputmode="numeric" placeholder="宽" title="自定义输出宽度（像素）"><span class="sep">×</span><input id="sizeH" inputmode="numeric" placeholder="高" title="自定义输出高度（像素）"><button type="button" class="size-swap" title="交换宽高">⇄</button><span class="size-hint"></span></div></div><div><label title="随机种子：相同种子与参数可复现同一结果">种子</label><div class="seedrow"><input id="seed" value="42" inputmode="numeric" autocomplete="off" title="随机种子：相同种子与参数可复现同一结果"><select id="seedAfter" title="生成后种子怎么变（同 ComfyUI）：固定 / 随机 / +1 / −1"><option value="fixed">固定</option><option value="random" selected>随机</option><option value="inc">+1</option><option value="dec">−1</option></select><button type="button" id="seedDice" title="立刻随机一个种子">🎲</button></div></div><div class="row"><div><label title="重复轮次：一次运行连续生成 N 次；种子为随机时每轮都会重新随机，不会重复同一颗种子">重复轮次</label><input id="repeat" type="number" min="1" max="10" value="1" inputmode="numeric" title="连续生成次数（1~10）；种子为随机时每轮重新摇种子"></div></div><div class="row"><div class="img-ref"><label title="参考图送入模型的分辨率：orig=按原图像素送入，不缩放（几像素细节保留最好，但显存吃紧）；match=缩到输出尺寸；1.5mp/1.2mp/0.92mp/0.6mp/0.45mp/0.3mp=降采样省显存。都不改变最终输出清晰度。">参考图分辨率</label><select id="refsize" title="orig 原图不压缩（显存吃紧）/ match 适配输出 / 1.5mp、1.2mp、0.92mp、0.6mp、0.45mp、0.3mp 降采样省显存"><option value="orig" selected>原图（不压缩）</option><option value="match">适配输出</option><option value="1.5mp">1.5MP</option><option value="1.2mp">1.2MP</option><option value="0.92mp">0.92MP</option><option value="0.6mp">0.6MP（省显存）</option><option value="0.45mp">0.45MP</option><option value="0.3mp">0.3MP</option></select></div><div><label title="限制推理可用显存档位，显存不足时调低">显存</label>${vramOpts('7gb')}</div></div>`},
   lora:{title:'LoRA 加载器',color:'var(--c-lora)',in:[],out:['lora'],build:n=>`<div class="hint">在此节点添加 LoRA，每行一条，可单独设置权重。不添加则不加载任何 LoRA。</div><div class="loraRows" id="loraRows_${n.id}"></div><button class="tbtn" data-act="addLora" style="font-size:11px;padding:4px">＋ 添加 LoRA</button>`},
   out:{title:'输出',color:'var(--c-out)',in:['params'],out:[],build:n=>`<div class="rndbar" id="rndBtns"></div><div class="preview" id="preview">等待运行…</div><div class="progline"><i id="pBar"></i></div><div class="row" style="justify-content:space-between;font-size:11px;color:var(--mute)"><span id="pTitle">待机</span><span id="pEst" style="flex:0 0 auto"></span></div><div class="hint footnote" id="outInfo">成片会出现在这里</div>`},
-  extra:{title:'高级参数',color:'var(--c-extra)',in:[],out:['extra'],build:n=>`<label title="主扩散模型权重文件（.safetensors），可填完整路径或文件名">主权重</label><div class="ckptrow"><input id="ckpt" placeholder="留空用默认权重；或填完整路径 / 文件名" autocomplete="off" title="可填任意完整路径（引擎按路径直接读），或只填文件名（在模型根目录搜索）"><button type="button" class="ckpt-btn" data-act="pickCkpt" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" title="最近使用的模型">▾</button><div class="ckpt-hist" data-kind="ckpt"></div></div><label>文本编码器（留空自动）</label><div class="ckptrow"><input id="te" placeholder="C:\\path\\to\\text-encoder.safetensors" title="可填完整路径"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="te" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="te" title="模型列表 / 最近使用">▾</button><div class="ckpt-hist" data-kind="te"></div></div><label>Image VAE（出图时）</label><div class="ckptrow"><input id="vae" placeholder="C:\\path\\to\\image-vae.safetensors" title="可填完整路径"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="vae" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="vae" title="模型列表 / 最近使用">▾</button><div class="ckpt-hist" data-kind="vae"></div></div><label title="音频 VAE（生成声音时用；留空则引擎在 models\vae 找 minimax_h3_audio_vae_fp32.safetensors）">音频 VAE（留空自动）</label><div class="ckptrow"><input id="avvae" placeholder="C:\\path\\to\\audio-vae.safetensors" title="可填完整路径；留空走引擎默认搜索"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="avvae" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="avvae" title="模型列表 / 最近使用">▾</button><div class="ckpt-hist" data-kind="avvae"></div></div><label title="追加到 tela 命令行的额外参数，留空即可">附加参数</label><input id="extra" placeholder="--quant text=int8" title="追加到 tela 命令行的额外参数，留空即可"><div class="hint footnote">四个模型文件都可填完整路径或用 📂 选择。</div>`},
+  extra:{title:'高级参数',color:'var(--c-extra)',in:[],out:['extra'],build:n=>`<label title="主扩散模型权重文件（.safetensors），可填完整路径或文件名">主权重</label><div class="ckptrow"><input id="ckpt" placeholder="留空用默认权重；或填完整路径 / 文件名" autocomplete="off" title="可填任意完整路径（引擎按路径直接读），或只填文件名（在模型根目录搜索）"><button type="button" class="ckpt-btn" data-act="pickCkpt" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" title="最近使用的模型">▾</button><div class="ckpt-hist" data-kind="ckpt"></div></div><label>文本编码器（留空自动）</label><div class="ckptrow"><input id="te" placeholder="C:\\path\\to\\text-encoder.safetensors" title="可填完整路径"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="te" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="te" title="模型列表 / 最近使用">▾</button><div class="ckpt-hist" data-kind="te"></div></div><label>Image VAE（出图时）</label><div class="ckptrow"><input id="vae" placeholder="C:\\path\\to\\image-vae.safetensors" title="可填完整路径"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="vae" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="vae" title="模型列表 / 最近使用">▾</button><div class="ckpt-hist" data-kind="vae"></div></div><label title="音频 VAE（生成声音时用；留空则引擎在 models\vae 找 minimax_h3_audio_vae_fp32.safetensors）">音频 VAE（留空自动）</label><div class="ckptrow"><input id="avvae" placeholder="C:\\path\\to\\audio-vae.safetensors" title="可填完整路径；留空走引擎默认搜索"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="avvae" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="avvae" title="模型列表 / 最近使用">▾</button><div class="ckpt-hist" data-kind="avvae"></div></div><label title="追加到 tela 命令行的额外参数，留空即可">附加参数</label><input id="extra" placeholder="--attn fp8" title="追加到 tela 命令行的额外参数，留空即可"><div class="hint footnote">四个模型文件都可填完整路径或用 📂 选择。</div>`},
   dither:{title:'抖动噪点',color:'var(--c-image)',in:[],out:['dither'],build:n=>`<div class="hint">在成片 PNG 上叠加极轻噪点，减轻纯色背景的色阶断层（banding）。<br>仅对出图 PNG 生效，视频与关闭时不处理。</div><div class="row"><div><label>开关</label><select id="ditherMode" title="抖动强度：关闭不处理；弱/中/强/更强 = 噪点幅度 1/2/3/4 个灰阶（满值 255），越大越明显"><option value="off" selected>关闭（原样）</option><option value="1">弱（1）</option><option value="2">中（2）</option><option value="3">强（3）</option><option value="4">更强（4）</option></select></div><div><label>颗粒</label><select id="ditherKind" title="噪点形态：随机颗粒 = 均匀白噪，有轻微随机颗粒感；有序抖动 = 8×8 Bayer 规则分布，去色阶更均匀且无噪点感"><option value="random" selected>随机颗粒</option><option value="ordered">有序抖动</option></select></div></div><div class="hint footnote" id="ditherHint">强度：弱 / 中 / 强 / 更强 = 噪点幅度 1 / 2 / 3 / 4 个灰阶（满值 255），越大越明显，日常 1~2 即可。<br>颗粒：随机颗粒 = 均匀白噪，带轻微随机感；有序抖动 = 8×8 Bayer 规则分布，去色阶更干净、无噪点感。</div>`},
   scratch:{title:'草稿板',color:'var(--c-extra)',in:[],out:[],build:n=>`<textarea class="draftText" placeholder="写常用的提示词、片段、模板… 和提示词节点一样直接编辑，内容随草稿保存"></textarea><div class="row" style="flex-wrap:wrap"><button class="tbtn draftSwap" style="font-size:11px;padding:4px" title="把这块草稿的内容与主提示词节点互换（你进我退）">交换主提示词</button><button class="tbtn draftClear" style="font-size:11px;padding:4px" title="清空这块草稿板">清空</button></div>`}
 };
@@ -985,7 +995,7 @@ function addNode(type,x,y,uid){
   const el=document.createElement('div');el.className='node';el.dataset.type=type;
   el.style.left=x+'px';el.style.top=y+'px';el.style.width=w+'px';el.style.borderTop='2px solid '+d.color;
   if(h){el.style.height=h+'px';el.classList.add('hset');}
-  let html='<div class="hd"><span class="ic" style="background:'+d.color+'"></span><span class="ttl">'+d.title+'</span><span class="num">#'+id+'</span><button type="button" class="ndel" title="删除这个节点">×</button></div><div class="bd">'+d.build({id})+'</div>';
+  let html='<div class="hd"><span class="ic" style="background:'+d.color+'"></span><span class="ttl">'+d.title+'</span><span class="num">#'+id+'</span><button type="button" class="nbyp" title="启用 / 忽略该节点参数（关闭时直接借过）"><span class="knob"></span></button><button type="button" class="ndel" title="删除这个节点">×</button></div><div class="bd">'+d.build({id})+'</div>';
   const skipIn=(type==='prompt'&&curPreset()==='plain');   // 文生图无素材输入，不渲染 media 端口
   d.in.forEach((p,i)=>{if(skipIn)return;html+='<div class="port in" data-port="in" data-name="'+p+'" style="top:'+(38+i*18)+'px"></div>';});
   d.out.forEach((p,i)=>html+='<div class="port out" data-port="out" data-name="'+p+'" style="top:'+(38+i*18)+'px"></div>');
@@ -998,7 +1008,7 @@ function addNode(type,x,y,uid){
     const bar=document.createElement('div');bar.className='btmbar';
     bar.appendChild(fn);el.insertBefore(bar,bdEl.nextSibling);
   }else if(fn){fn.remove();}   // 空底栏不占位：没文字直接移除标记元素
-  const n={id,type,el,x,y,w,h,uid:uid||null};
+  const n={id,type,el,x,y,w,h,uid:uid||null,off:false};
   nodes.push(n);
   // 点击节点本体/标题栏置顶；交互控件上跳过（否则会打断 click，见下）
   // 交互控件上不在 mousedown 阶段移动 DOM：appendChild 会让后续 click 丢失目标，
@@ -1020,7 +1030,11 @@ function addNode(type,x,y,uid){
     renderScratch(n);
   }
   const ndel=el.querySelector('.ndel');if(ndel)ndel.onclick=e=>{e.stopPropagation();removeNode(n);msg('已删除「'+d.title+'」节点');};
-  el.querySelector('.hd').onmousedown=e=>{if(e.button!==0)return;e.preventDefault();dragNode={n,sx:e.clientX,sy:e.clientY,ox:n.x,oy:n.y};nodes.forEach(x=>x.el.classList.remove('sel'));el.classList.add('sel');e.stopPropagation();};
+  const nbyp=el.querySelector('.nbyp');if(nbyp)nbyp.onclick=e=>{e.stopPropagation();n.off=!n.off;
+    el.classList.toggle('bypassed',!!n.off);
+    nbyp.title=n.off?'已忽略该节点参数（点击启用）':'启用 / 忽略该节点参数（关闭时直接借过）';
+    drawWires();saveDraftSoon();msg((n.off?'已忽略「':'已启用「')+d.title+'」节点参数');};
+  el.querySelector('.hd').onmousedown=e=>{if(e.button!==0||e.target.closest('button'))return;e.preventDefault();dragNode={n,sx:e.clientX,sy:e.clientY,ox:n.x,oy:n.y};nodes.forEach(x=>x.el.classList.remove('sel'));el.classList.add('sel');e.stopPropagation();};
   el.querySelectorAll('.port').forEach(p=>p.onmousedown=e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();startWire(n,p);});
   el.querySelectorAll('.rz').forEach(rz=>{
     rz.onmousedown=e=>{startResize(n,rz.classList.contains('rz-r')?'r':rz.classList.contains('rz-b')?'b':rz.classList.contains('rz-br')?'br':'bl',e);};
@@ -1477,13 +1491,14 @@ function drawWires(){
   wiresData.forEach((w,i)=>{
     const an=solveWire(w,nodes,slots,placed);if(!an)return;
     const {a,b,p1,p2,d}=an;
+    const isByp=nodes.some(n=>(n.id===w.from||n.id===w.to)&&n.off);
     placed.push({samples:pathSamples(d),p1,p2});               // 本线定稿，加入障碍供后续线参考
     /* 向量流向感：沿路径方向从输出橙渐变到输入绿；userSpaceOnUse 贴合 p1→p2 */
     const gid='wg'+i;
     defs+='<linearGradient id="'+gid+'" gradientUnits="userSpaceOnUse" x1="'+p1.x+'" y1="'+p1.y+'" x2="'+p2.x+'" y2="'+p2.y+'">'+
           '<stop offset="0" stop-color="#FF6900"/><stop offset="0.5" stop-color="#E08A3C"/><stop offset="1" stop-color="#12A16A"/></linearGradient>';
-    s+='<path d="'+d+'" fill="none" style="stroke:var(--wire-halo)" stroke-width="6" stroke-opacity="0.38" stroke-linecap="round" stroke-linejoin="round"/>';
-    s+='<path d="'+d+'" fill="none" stroke="url(#'+gid+')" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+    s+='<path d="'+d+'" fill="none" style="stroke:var(--wire-halo)" stroke-width="6" stroke-opacity="'+(isByp?'0.14':'0.38')+'" stroke-linecap="round" stroke-linejoin="round"/>';
+    s+='<path d="'+d+'" fill="none" stroke="url(#'+gid+')" stroke-width="'+(isByp?'1.8':'2.6')+'" stroke-opacity="'+(isByp?'0.4':'1')+'"'+(isByp?' stroke-dasharray="6 5"':'')+' stroke-linecap="round" stroke-linejoin="round"/>';
     const out=document.createElement('div');out.className='vport';out.style.left=p1.x+'px';out.style.top=p1.y+'px';world.appendChild(out);
     const inn=document.createElement('div');inn.className='vport in';inn.style.left=p2.x+'px';inn.style.top=p2.y+'px';world.appendChild(inn);
   });
@@ -1755,7 +1770,8 @@ function normMode(m){
     }
   }
   const hidden={};if(m.hidden&&typeof m.hidden==='object'){for(const k in m.hidden)if(m.hidden[k])hidden[k]=1;}
-  return {prompt:typeof m.prompt==='string'?m.prompt:'',media,param,extra,loras,canvas,notes,hidden};
+  const bypass=Array.isArray(m.bypass)?m.bypass.filter(x=>typeof x==='string'):[];
+  return {prompt:typeof m.prompt==='string'?m.prompt:'',media,param,extra,loras,canvas,notes,hidden,bypass};
 }
 function collectMode(){
   syncCanvas();
@@ -1791,7 +1807,8 @@ function collectMode(){
       if(n.h)recOut.h=Math.round(n.h);
       return recOut;
     }),
-    hidden:Object.assign({},HIDDEN[curPreset()]||{})};
+    hidden:Object.assign({},HIDDEN[curPreset()]||{}),
+    bypass:nodes.filter(n=>n.off).map(n=>n.type)};
 }
 function collectDraft(){
   const cur=curPreset(),m=collectMode();MODE_DRAFTS[cur]=m;
@@ -1808,6 +1825,12 @@ function applyMode(m,preset){
   if(cv&&cv.view&&isFinite(cv.view.x)&&isFinite(cv.view.y)&&isFinite(cv.view.k))savedView={x:+cv.view.x,y:+cv.view.y,k:Math.min(ZOOM_MAX,Math.max(ZOOM_MIN,+cv.view.k))};
   S.media=(m&&Array.isArray(m.media))?m.media.map(x=>({...x})):[];
   layout(preset);
+  if(m&&Array.isArray(m.bypass)&&m.bypass.length){
+    const offs=m.bypass;
+    nodes.forEach(n=>{if(offs.includes(n.type)){n.off=true;n.el.classList.add('bypassed');
+      const b=n.el.querySelector('.nbyp');if(b)b.title='已忽略该节点参数（点击启用）';}});
+    drawWires();
+  }
   renderLoras(m&&m.loras?m.loras:[]);
   if(m){
     const ta=$('prompt');if(ta&&typeof m.prompt==='string')ta.value=m.prompt;
@@ -1917,7 +1940,7 @@ function layout(preset){
       setPathValue(ex.el.querySelector('#ckpt'),'');   // 留空：默认权重由后端兜底
       setPathValue(ex.el.querySelector('#te'),'');   // 发版：留空，由用户按本机路径填写
       setPathValue(ex.el.querySelector('#vae'),'');  // 发版：留空，由用户按本机路径填写
-      ex.el.querySelector('#extra').value='--quant text=int8';
+      ex.el.querySelector('#extra').value='';
       /* 图片模式不出声：隐藏音频 VAE 行（label + 输入行），脚注同步改回"三个" */
       const avInp=ex.el.querySelector('#avvae');
       if(avInp){const row=avInp.closest('.ckptrow');if(row)row.style.display='none';
@@ -2019,18 +2042,21 @@ async function waitJobDone(job){
 }
 /* 提交 */
 $('go').onclick=async()=>{
+  const off=t=>nodes.some(n=>n.type===t&&n.off);   // 胶囊开关关闭 = 旁路，忽略该节点全部参数
+  if(off('prompt'))return fail('提示词节点已关闭，请点开胶囊开关后再运行');
   const ta=$('prompt'),prompt=ta?ta.value.trim():'';if(!prompt)return fail('提示词不能为空');
   const par=paramNode(),ex=nodes.find(n=>n.type==='extra');
   const isImage=!!(par&&par.type==='imageParam');
   if(isImage&&SERVER_IMAGE_MODE!==true)return fail('请重启「启动界面.bat」：图片生成需要新版后端（当前后端仍按视频出片）');
-  const q=id=>par&&par.el.querySelector('#'+id);
+  const parOff=off('param')||off('imageParam'),exOff=off('extra');
+  const q=id=>parOff?null:(par&&par.el.querySelector('#'+id));
   const still=q('turboMode')&&q('turboMode').checked;
   const ci=ckptInput();
-  const ckpt=ci?pathValue(ci.el).trim():'';   // 留空 = 不指定，后端用默认权重
+  const ckpt=(ci&&!((isImage&&parOff)||(!isImage&&exOff)))?pathValue(ci.el).trim():'';   // 留空 = 不指定，后端用默认权重
   if(ckpt)pushCkptHist(curPreset(),ckpt);
-  let extra=ex?ex.el.querySelector('#extra').value:'';
+  let extra=(!exOff&&ex)?ex.el.querySelector('#extra').value:'';
   extra+=' --vram-budget '+(q('vram')?q('vram').value:'7gb');
-  if(ex){const te=pathValue(ex.el.querySelector('#te')),vae=pathValue(ex.el.querySelector('#vae')),avvae=pathValue(ex.el.querySelector('#avvae'));
+  if(!exOff&&ex){const te=pathValue(ex.el.querySelector('#te')),vae=pathValue(ex.el.querySelector('#vae')),avvae=pathValue(ex.el.querySelector('#avvae'));
     if(te.trim()){extra+=' --text-encoder "'+te.trim()+'"';pushCkptHist(curPreset(),te.trim(),'te');}
     if(vae.trim()){extra+=' --image-vae "'+vae.trim()+'"';pushCkptHist(curPreset(),vae.trim(),'vae');}
     if(avvae.trim()){extra+=' --audio-vae "'+avvae.trim()+'"';pushCkptHist(curPreset(),avvae.trim(),'avvae');}}
@@ -2042,17 +2068,17 @@ $('go').onclick=async()=>{
   if(q('repeat'))q('repeat').value=String(repeatN);
   const batch='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const loras=[];const ln=nodes.find(n=>n.type==='lora');
-  if(ln)ln.el.querySelectorAll('.lora-row').forEach(row=>{
+  if(ln&&!off('lora'))ln.el.querySelectorAll('.lora-row').forEach(row=>{
     const p=row.querySelector('.lora-path'),s=row.querySelector('.lora-strength');
     const pv=p?pathValue(p).trim():'';   // 提交要 data-full 全路径（显示态只有文件名）
     if(pv){loras.push({path:pv,strength:(s&&s.value.trim())||'1.0'});pushCkptHist(curPreset(),pv,'lora');}
   });
   const refSize=q('refsize')?q('refsize').value:(isImage?'orig':'0.92mp');
-  const refs=[];for(const m of S.media)refs.push({path:m.path,kind:m.kind,size:await refSizeValue(m,refSize)});
+  const refs=[];if(!off('ref'))for(const m of S.media)refs.push({path:m.path,kind:m.kind,size:await refSizeValue(m,refSize)});
   const dn=nodes.find(n=>n.type==='dither');
   const dMode=dn&&dn.el.querySelector('#ditherMode'),dKind=dn&&dn.el.querySelector('#ditherKind');
-  const dither=isImage&&dMode&&dMode.value!=='off'?{amount:parseInt(dMode.value,10)||0,kind:dKind?dKind.value:'random'}:null;
-  const ctx={prompt,refs,dither,size:sizeValue(par),frames:isImage?'1':(still?'1':(q('frames')?q('frames').value:'73')),
+  const dither=(!off('dither')&&isImage&&dMode&&dMode.value!=='off')?{amount:parseInt(dMode.value,10)||0,kind:dKind?dKind.value:'random'}:null;
+  const ctx={prompt,refs,dither,size:sizeValue(parOff?null:par),frames:isImage?'1':(still?'1':(q('frames')?q('frames').value:'73')),
     audio:isImage?'none':(q('audio')?q('audio').value:'none'),ckpt,refsize:refSize,batch,rounds:repeatN,
     isImage,extra,loras,seedAfter,baseSeed,seed:baseSeed,usedSeeds:[]};
   /* 忙时排队：当前批次在跑或后端占用，最多等 3 个任务；满了直接拒绝 */

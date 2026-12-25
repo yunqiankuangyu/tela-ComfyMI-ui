@@ -810,13 +810,17 @@ def build_cmd(req):
     # INT4 预量化权重（minimax-h3-ref2va-int4）：dit 必须走 w4a8，LoRA 只能 :branch 挂载；
     # 它是纯 Ref2VA 血统，首尾帧（FL2VA）任务自动退回 int8 混合权重。
     # 判断只看文件名，避免路径里带 "int4" 字样被误伤；自定义路径不自动回退（尊重用户选择）。
-    is_int4 = "int4" in os.path.basename(ckpt).lower()
+    ckpt_low = os.path.basename(ckpt).lower()
+    is_int4 = "int4" in ckpt_low
+    is_low4 = is_int4 or ("w4a8" in ckpt_low)
     _ff = (req.get("first_frame") or "").strip()
     _lf = (req.get("last_frame") or "").strip()
+    # 首尾帧回退只针对 int4 纯 Ref2VA 血统；w4a8 是 image 血统，不静默换权重
     if is_int4 and (_ff or _lf) and not ckpt_is_path:
         ckpt = CKPT_INT8
         is_int4 = False
-    lora_tail = ":branch" if is_int4 else ""
+        is_low4 = False
+    lora_tail = ":branch" if is_low4 else ""
 
     tag = datetime.now().strftime("%Y%m%d_%H%M%S")
     jid = tag + "_" + str(int(time.time() * 1000) % 100000)
@@ -872,7 +876,7 @@ def build_cmd(req):
     a = [TELA_EXE, "render",
          "--models", MODELS_DIR,
          "--checkpoint", ckpt,
-         "--quant", ("dit=w4a8" if is_int4 else "dit=int8"),
+         "--quant", ("dit=w4a8" if is_low4 else "dit=int8"),
          "--quant", "vae-video-dec=int8",
          "--quant", "vae-video-enc=int8",
          "--quant", ("text=w4a8" if is_int4 else "text=int8"),
@@ -1004,7 +1008,7 @@ def snap_size_token(size):
     return "%dx%d" % (w, h)
 
 def ref_size_spec(path, spec):
-    """orig=按原图像素送入：优先用前端算好的 WxH，后端兜底读图；读不到退回 max"""
+    """orig=按原图像素送入：优先用前端算好的 WxH，后端兜底读图；读不到由调用方回落到 0.92mp"""
     s = str(spec or "").strip()
     if s != "orig":
         return s
@@ -1013,7 +1017,7 @@ def ref_size_spec(path, spec):
         with PILImage.open(path) as im:
             return "%dx%d" % (im.size[0], im.size[1])
     except Exception:
-        return "max"
+        return ""
 
 def parse_mp(size):
     m = re.match(r"(\d+)x(\d+)", size or "")
