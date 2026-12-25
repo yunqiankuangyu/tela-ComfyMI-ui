@@ -96,7 +96,7 @@ html[data-theme="dark"] .qbadge{background:#352C27;border-color:#6B4B34;box-shad
 .draftst.ok{color:#0E9F5C;border-color:#A6E3C5;background:#F2FBF6}
 .draftst.warn{color:#D97706;border-color:#F3D19E;background:#FFF9EC}
 
-#canvas{flex:1;position:relative;overflow:hidden;cursor:grab;background-color:var(--bg);
+#canvas{flex:1;position:relative;overflow:hidden;overflow:clip;cursor:grab;background-color:var(--bg);
   background-image:radial-gradient(circle,var(--grid) 1.1px,transparent 1.1px);background-size:22px 22px}
 #canvas.panning,body.midpan,body.midpan #canvas,body.midpan #canvas *{cursor:grabbing!important}
 #world{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -695,7 +695,10 @@ function saveCanvasLocal(){const p=curPreset();MODE_CANVAS[p]={pos:JSON.parse(JS
 function saveCanvasSoon(){syncCanvas();saveCanvasLocal();saveDraftSoon();}
 function rememberView(){savedView={x:Math.round(view.x),y:Math.round(view.y),k:Math.round(view.k*1000)/1000};saveCanvasLocal();saveDraftSoon();}
 let nodes=[],nodeSeq=0,dragNode=null,dragWire=null,pan=null;
-function applyView(){world.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.k+')';$('zoomLbl').textContent=Math.round(view.k*100)+'%';drawWires();}
+/* 画布是固定视口：#wires 的 10000px SVG 会把 scrollHeight 撑大，浏览器一旦滚动画布，
+   锚定在画布上的 #scratchNew / #tools / #zoomLbl 就会整体上飞甚至被裁掉，这里强制归零 */
+canvas.addEventListener('scroll',()=>{if(canvas.scrollTop||canvas.scrollLeft){canvas.scrollTop=0;canvas.scrollLeft=0;}},{passive:true});
+function applyView(){canvas.scrollTop=0;canvas.scrollLeft=0;world.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.k+')';$('zoomLbl').textContent=Math.round(view.k*100)+'%';drawWires();}
 canvas.addEventListener('mousedown',e=>{if(e.button!==0)return;if(e.target===canvas||e.target===world||e.target===wires){e.preventDefault();const s=window.getSelection&&window.getSelection();if(s&&s.removeAllRanges)s.removeAllRanges();pan={sx:e.clientX,sy:e.clientY,ox:view.x,oy:view.y,btn:0};canvas.classList.add('panning');}});
 /* 中键：按在画布内任何东西上（节点标题、输入框、文本、端口…）都只拖动整个画布；
    在捕获阶段截断事件，后面的节点拖拽/连线/缩放/选字/控件交互全部不触发，并屏蔽中键自动滚动 */
