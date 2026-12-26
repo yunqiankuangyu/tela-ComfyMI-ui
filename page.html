@@ -142,7 +142,7 @@ html[data-theme="dark"] .qbadge{background:#352C27;border-color:#6B4B34;box-shad
 /* 统一字段条：左灰标签 + 右控件/值，单行紧凑，浅/深主题各自随 --field 变量 */
 .node .fld{display:flex;align-items:center;gap:8px;min-height:34px;padding:3px 9px;
   background:var(--field);border:1px solid var(--field-bd);border-radius:8px;transition:border-color .12s,box-shadow .12s}
-.node .fld:focus-within{border-color:var(--c,var(--acc));box-shadow:0 0 0 3px var(--c-soft,var(--acc-soft))}
+.node .fld:has(input:focus),.node .fld:has(textarea:focus){border-color:var(--c,var(--acc));box-shadow:0 0 0 3px var(--c-soft,var(--acc-soft))}
 .node .fld>label{flex:0 0 auto;margin:0;font-size:11.5px;color:var(--mute);white-space:nowrap}
 .node .fld>select,.node .fld>input{flex:1 1 auto;min-width:0;width:auto;background:transparent;border:0;border-radius:0;
   padding:5px 0;text-align:right;font-size:12px;font-weight:600;color:var(--ink);box-shadow:none}
@@ -283,18 +283,19 @@ html[data-theme="dark"] .qbadge{background:#352C27;border-color:#6B4B34;box-shad
 .node .selbtn:hover .scar,.node .selbtn.on .scar{border-color:var(--c,var(--acc))}
 .node .selbtn.on .scar{transform:translateY(-2px) rotate(225deg)}
 .node .selbtn:disabled{opacity:.55;cursor:default}
+.node .selbtn:focus{outline:none}
 .node .fld>.selbtn{flex:1 1 auto;justify-content:flex-end}
 .node .fld .size-select>.selbtn{flex:1 1 0;min-width:0;justify-content:flex-end}
 .node .fld .size-select>.selbtn:last-child{flex:0 0 66px;justify-content:center}
 .node .fld .seedrow>.selbtn{flex:0 0 52px;justify-content:center}
-.selmenu{position:fixed;z-index:9999;min-width:110px;max-height:320px;overflow:auto;padding:4px;
-  border-radius:10px;background:var(--node-hd,var(--node));border:1px solid var(--field-bd);
-  box-shadow:0 14px 38px rgba(0,0,0,.45);font:12px/1.5 inherit;color:var(--ink)}
-.selmenu .opt{padding:7px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;color:var(--ink2);
+.selmenu{position:fixed;z-index:9999;min-width:100px;max-height:260px;overflow:auto;padding:3px;
+  border-radius:8px;background:var(--node-hd,var(--node));
+  box-shadow:0 12px 30px rgba(0,0,0,.45);font-size:12px;line-height:1.35;color:var(--ink)}
+.selmenu .opt{padding:4px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;color:var(--ink2);
   transition:background .1s,color .1s}
 .selmenu .opt:hover,.selmenu .opt.sel{background:var(--c-soft,var(--acc-soft));color:var(--c-deep,var(--acc-deep))}
 .selmenu .opt.sel{font-weight:700}
-.selmenu .opt.sel::after{content:'✓';float:right;margin-left:14px}
+.selmenu .opt.sel::after{content:'✓';float:right;margin-left:12px}
 .node textarea{resize:vertical;min-height:96px;line-height:1.6;font-size:var(--tafs);background:#FFFDFB}
 .node .hint{font-size:10.5px;color:var(--mute);line-height:1.5}
 .chk{display:flex;gap:7px;align-items:center;font-size:11.5px;color:var(--ink2);cursor:pointer}
@@ -2012,7 +2013,6 @@ function mountCustomSelects(){
       });
       const r=btn.getBoundingClientRect();
       document.body.appendChild(m);
-      if(m.offsetWidth<r.width)m.style.minWidth=r.width+'px';
       let left=Math.max(6,Math.min(r.right-m.offsetWidth,window.innerWidth-m.offsetWidth-6));
       let top=r.bottom+4;
       if(top+m.offsetHeight>window.innerHeight-6)top=Math.max(6,r.top-m.offsetHeight-4);
