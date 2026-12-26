@@ -174,8 +174,8 @@ html[data-theme="dark"] .qbadge{background:#352C27;border-color:#6B4B34;box-shad
 /* 手动调高后：内部元素跟随节点尺寸拉伸/滚动 */
 .node.hset[data-type="out"] .bd{overflow:hidden}
 .node.hset[data-type="out"] .preview{flex:1 1 0;min-height:60px;aspect-ratio:auto}
-.node.hset[data-type="prompt"] .bd,.node.hset[data-type="scratch"] .bd{overflow:hidden}
-.node.hset[data-type="prompt"] textarea{flex:1 1 0;min-height:56px}
+.node.hset[data-type="scratch"] .bd{overflow:hidden}
+.node.hset[data-type="prompt"] .bd{overflow:auto}
 .node.hset[data-type="ref"] .bd{overflow:hidden}
 .node.hset[data-type="ref"] .miniMedia{flex:1 1 0;max-height:none;min-height:36px}
 .node .bd label{font-size:11px;color:var(--mute)}
@@ -194,8 +194,30 @@ html[data-theme="dark"] .qbadge{background:#352C27;border-color:#6B4B34;box-shad
 .node textarea::placeholder,.node input::placeholder{color:var(--mute)}
 .node .row{display:flex;gap:7px}.node .row>*{flex:1;min-width:0}
 .node .pbar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
-.node .pbar #tagbtns{flex:1 1 auto;min-width:0;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.node .pbar .tagbtns{flex:1 1 auto;min-width:0;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 .node .pbar .tbtn{height:24px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;padding:0 8px;font-size:11px;line-height:1;flex:0 0 auto}
+/* 提示词多组：组 = 组头 + 原生可调文本区 + 本组快捷栏；组间连并，纵向只让文本区拉高 */
+.node[data-type="prompt"] .hd .pcnt{font-size:10.5px;color:var(--c-deep,var(--mute));opacity:.75;white-space:nowrap}
+.node[data-type="prompt"] .pgroups{display:flex;flex-direction:column;gap:0}
+.node[data-type="prompt"] .pgrp{display:flex;flex-direction:column;gap:5px;padding:8px 9px;border:1px solid var(--field-bd);border-radius:8px;background:var(--field)}
+.node[data-type="prompt"] .pgrp.off{opacity:.48}
+.node[data-type="prompt"] .pgrow,.node[data-type="prompt"] .pbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.node[data-type="prompt"] .pgrow{flex-wrap:nowrap}
+.node[data-type="prompt"] .pgrow strong{font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap}
+.node[data-type="prompt"] .pgrow .pttl{font-size:11px;color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node[data-type="prompt"] .pgrow .pacts{margin-left:auto;display:flex;gap:4px;flex:0 0 auto}
+.node[data-type="prompt"] .pbtn{background:var(--node);color:var(--ink2);border:1px solid var(--field-bd);border-radius:6px;padding:2px 6px;font:10.5px/1.5 inherit;cursor:pointer;white-space:nowrap}
+.node[data-type="prompt"] .pbtn:hover{border-color:var(--c,var(--acc));color:var(--ink)}
+.node[data-type="prompt"] .ppill{flex:0 0 auto;display:inline-flex;align-items:center;width:28px;height:15px;padding:2px;border:1px solid var(--field-bd);border-radius:99px;background:var(--field-bd);cursor:pointer}
+.node[data-type="prompt"] .ppill i{width:9px;height:9px;border-radius:50%;background:var(--mute);transition:transform .15s}
+.node[data-type="prompt"] .ppill.on{background:var(--c,var(--acc));border-color:var(--c,var(--acc))}
+.node[data-type="prompt"] .ppill.on i{background:#fff;transform:translateX(13px)}
+.node[data-type="prompt"] textarea.ptext{width:100%;min-height:88px;resize:vertical;margin:0;box-sizing:border-box}
+.node[data-type="prompt"] .plink{display:flex;align-items:center;gap:8px;padding:6px 0 6px 14px;font-size:11px;color:var(--mute)}
+.node[data-type="prompt"] .pgrp>.pbar{border:0;background:transparent;padding:0}
+.node[data-type="prompt"] .pbar .plabel{font-size:11px;color:var(--mute);flex:0 0 auto}
+.node[data-type="prompt"] .pfoot{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.node[data-type="prompt"] .psum{font-size:10.5px;color:var(--mute);line-height:1.5}
 /* 尺寸+帧数行：尺寸组（两个下拉）占约 60%，帧数组占约 40%，保持两栏而非三等分 */
 .node .row.row-sizeframes>*:first-child{flex:1.5 1 0}
 .node .row.row-sizeframes>*:last-child{flex:1 1 0}
@@ -859,7 +881,7 @@ function applyVramCap(cap){
 /* 节点定义 */
 const DEF={
   ref:{title:'参考素材',color:'var(--c-ref)',in:[],out:['media'],build:n=>`<div class="dropzone" data-act="pick">＋ 点击拖入图片 / 视频 / 音频<br><span style="opacity:.7">&lt;Picture 1&gt; · &lt;Video 1&gt; · &lt;Audio 1&gt;</span></div><div class="miniMedia" id="mm_${n.id}"></div><div class="hint footnote">第一张人物图 = &lt;Picture 1&gt;</div>`},
-  prompt:{title:'提示词',color:'var(--c-prompt)',in:['media'],out:['prompt'],build:n=>`<textarea id="prompt" placeholder="描述画面…"></textarea><div class="pbar"><div id="tagbtns"></div><button class="tbtn" data-act="clrp" style="font-size:11px;padding:4px 10px;flex:0 0 auto" title="清空提示词">清空</button></div>`},
+  prompt:{title:'提示词',color:'var(--c-prompt)',in:['media'],out:['prompt'],build:n=>`<div class="pgroups"></div><div class="pfoot"><button type="button" class="pbtn" data-act="addPgrp">＋ 添加提示词组</button><span class="psum"></span></div>`},
   param:{title:'生成参数',color:'var(--c-param)',in:['prompt'],out:['params'],build:n=>`<div class="fld"><label title="输出画面分辨率，像素越大越清晰、越占显存">尺寸</label><div class="size-select"><select id="sizeMode" title="尺寸来源：预设 / 自定义"><option value="preset">预设</option><option value="custom">自定义</option></select></div></div><div class="size-custom"><label class="size-plabel">分辨率</label><select id="size" title="输出画面分辨率，像素越大越清晰、越占显存"><option value="576x1024" selected>576×1024 竖</option><option value="736x1312">736×1312 竖</option><option value="1024x576">1024×576 横</option><option value="1280x704">1280×704 横</option><option value="1344x768">1344×768 横</option><option value="3840x2560">3840×2560 大图</option></select><div class="size-inputs"><input id="sizeW" inputmode="numeric" placeholder="宽" title="自定义输出宽度（像素）"><span class="sep">×</span><input id="sizeH" inputmode="numeric" placeholder="高" title="自定义输出高度（像素）"><button type="button" class="size-swap" title="交换宽高">⇄</button></div></div><div class="size-hint"></div><div class="fld"><label title="生成视频的帧数，帧数越多时长越长、越占显存">帧数</label><select id="frames" title="生成视频的帧数，帧数越多时长越长、越占显存"><option value="56">56 · 2.3s</option><option value="73" selected>73 · 3.0s</option><option value="124">124 · 5.2s</option><option value="158">158 · 6.6s</option><option value="243">243 · 10.1s</option></select></div><div class="fld"><label title="随机种子：相同种子与参数可复现同一结果">种子</label><div class="seedrow"><button type="button" id="seedDice" title="立刻随机一个种子">🎲</button><input id="seed" value="42" inputmode="numeric" autocomplete="new-password" title="随机种子：相同种子与参数可复现同一结果"><select id="seedAfter" title="生成后种子怎么变（同 ComfyUI）：固定 / 随机 / +1 / −1"><option value="fixed">固定</option><option value="random" selected>随机</option><option value="inc">+1</option><option value="dec">−1</option></select></div></div><div class="fld"><label title="重复轮次：一次运行连续生成 N 次；种子为随机时每轮都会重新随机，不会重复同一颗种子">重复轮次</label><input id="repeat" type="number" min="1" max="10" value="1" inputmode="numeric" title="连续生成次数（1~10）；种子为随机时每轮重新摇种子"></div><div class="fld"><label title="成片音轨：静音无声音；引擎出声由模型同步生成">声音</label><select id="audio" title="成片音轨：静音无声音；引擎出声由模型同步生成"><option value="none" selected>静音</option><option value="generate">引擎出声</option></select></div><div class="fld"><label title="参考图送入模型的分辨率：orig=按原图像素送入，不缩放（几像素细节保留最好，但显存吃紧）；match=缩到输出尺寸；1.5mp/1.2mp/0.92mp/0.6mp/0.45mp/0.3mp=降采样省显存。都不改变最终输出清晰度。">参考图分辨率</label><select id="refsize" title="orig 原图不压缩（显存吃紧）/ match 适配输出 / 1.5mp、1.2mp、0.92mp、0.6mp、0.45mp、0.3mp 降采样省显存"><option value="orig">原图（不压缩）</option><option value="match">适配输出</option><option value="1.5mp">1.5MP</option><option value="1.2mp">1.2MP</option><option value="0.92mp" selected>0.92MP</option><option value="0.6mp">0.6MP（省显存）</option><option value="0.45mp">0.45MP</option><option value="0.3mp">0.3MP</option></select></div><div class="fld"><label title="限制推理可用显存档位，显存不足时调低">显存</label>${vramOpts('7gb')}</div><div class="fld chkfld"><label class="chk"><input type="checkbox" id="turboMode"> 静态出图（--frames 1）</label></div>`},
   imageParam:{title:'图片生成参数',color:'var(--c-image)',in:['prompt','lora'],out:['params'],build:n=>`<div class="fld"><label title="输出画面分辨率，像素越大越清晰、越占显存">尺寸</label><div class="size-select"><select id="sizeMode" title="尺寸来源：预设 / 自定义"><option value="preset">预设</option><option value="custom">自定义</option></select></div></div><div class="size-custom"><label class="size-plabel">分辨率</label><select id="size" title="输出画面分辨率，像素越大越清晰、越占显存"><option value="768x768">768×768 方图</option><option value="1024x1024" selected>1024×1024 方图</option><option value="896x1152">896×1152 竖图</option><option value="1152x896">1152×896 横图</option><option value="576x1024">576×1024 竖</option><option value="1024x576">1024×576 横</option><option value="1280x704">1280×704 横</option><option value="1344x768">1344×768 横</option><option value="3840x2560">3840×2560 大图</option></select><div class="size-inputs"><input id="sizeW" inputmode="numeric" placeholder="宽" title="自定义输出宽度（像素）"><span class="sep">×</span><input id="sizeH" inputmode="numeric" placeholder="高" title="自定义输出高度（像素）"><button type="button" class="size-swap" title="交换宽高">⇄</button></div></div><div class="size-hint"></div><div class="fld"><label title="随机种子：相同种子与参数可复现同一结果">种子</label><div class="seedrow"><button type="button" id="seedDice" title="立刻随机一个种子">🎲</button><input id="seed" value="42" inputmode="numeric" autocomplete="new-password" title="随机种子：相同种子与参数可复现同一结果"><select id="seedAfter" title="生成后种子怎么变（同 ComfyUI）：固定 / 随机 / +1 / −1"><option value="fixed">固定</option><option value="random" selected>随机</option><option value="inc">+1</option><option value="dec">−1</option></select></div></div><div class="fld"><label title="重复轮次：一次运行连续生成 N 次；种子为随机时每轮都会重新随机，不会重复同一颗种子">重复轮次</label><input id="repeat" type="number" min="1" max="10" value="1" inputmode="numeric" title="连续生成次数（1~10）；种子为随机时每轮重新摇种子"></div><div class="fld img-ref"><label title="参考图送入模型的分辨率：orig=按原图像素送入，不缩放（几像素细节保留最好，但显存吃紧）；match=缩到输出尺寸；1.5mp/1.2mp/0.92mp/0.6mp/0.45mp/0.3mp=降采样省显存。都不改变最终输出清晰度。">参考图分辨率</label><select id="refsize" title="orig 原图不压缩（显存吃紧）/ match 适配输出 / 1.5mp、1.2mp、0.92mp、0.6mp、0.45mp、0.3mp 降采样省显存"><option value="orig" selected>原图（不压缩）</option><option value="match">适配输出</option><option value="1.5mp">1.5MP</option><option value="1.2mp">1.2MP</option><option value="0.92mp">0.92MP</option><option value="0.6mp">0.6MP（省显存）</option><option value="0.45mp">0.45MP</option><option value="0.3mp">0.3MP</option></select></div><div class="fld"><label title="限制推理可用显存档位，显存不足时调低">显存</label>${vramOpts('7gb')}</div>`},
   lora:{title:'LoRA 加载器',color:'var(--c-lora)',in:[],out:['lora'],build:n=>`<div class="hint">在此节点添加 LoRA，每行一条，可单独设置权重。不添加则不加载任何 LoRA。</div><div class="loraRows" id="loraRows_${n.id}"></div><button class="tbtn" data-act="addLora" style="font-size:11px;padding:4px">＋ 添加 LoRA</button>`},
@@ -926,9 +948,14 @@ function minNodeH(n){
   const cs=getComputedStyle(bd);
   const pad=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
   const gap=bd.children.length>1?(parseFloat(cs.rowGap)||0)*(bd.children.length-1):0;
+  const hd=el.querySelector('.hd');
+  if(n.type==='prompt'){
+    const pg=bd.querySelector('.pgroups'),ft=bd.querySelector('.pfoot');
+    const need=(pg?pg.offsetHeight:0)+(ft?ft.offsetHeight:0)+(pg&&ft?(parseFloat(cs.rowGap)||0):0);
+    return Math.max(base,Math.ceil(need+pad+(hd?hd.offsetHeight:34)));
+  }
   let need=0;
   for(const c of bd.children){need+=(c.tagName==='TEXTAREA')?56:(c.offsetHeight||0);}
-  const hd=el.querySelector('.hd');
   return Math.max(base,Math.ceil(need+gap+pad+(hd?hd.offsetHeight:34)));
 }
 function applyResize(e){
@@ -941,7 +968,17 @@ function applyResize(e){
   if(changeH)h=Math.max(minH,r.oh+dy);
   n.w=Math.round(w);n.x=x;
   n.el.style.width=n.w+'px';n.el.style.left=n.x+'px';
-  if(changeH){n.h=Math.round(h);n.el.style.height=n.h+'px';n.el.classList.add('hset');}
+  if(changeH){
+    n.h=Math.round(h);n.el.style.height=n.h+'px';n.el.classList.add('hset');
+    if(n.type==='prompt'){
+      const tas=[...n.el.querySelectorAll('.ptext')],k=tas.length;
+      if(k){
+        if(!r.taH)r.taH=tas.map(t=>t.offsetHeight);
+        const share=(h-r.oh)/k;
+        tas.forEach((t,i)=>{t.style.height=Math.max(56,Math.round(r.taH[i]+share))+'px';});
+      }
+    }
+  }
   if(AUTO_H[n.type])autoFit(n);   // 宽度变了内容换行可能变高，立刻重算
   drawWires();
 }
@@ -1075,7 +1112,7 @@ function addNode(type,x,y,uid){
   const el=document.createElement('div');el.className='node';el.dataset.type=type;
   el.style.left=x+'px';el.style.top=y+'px';el.style.width=w+'px';el.style.borderTop='2px solid '+d.color;
   if(h){el.style.height=h+'px';el.classList.add('hset');}
-  let html='<div class="hd"><span class="ic" style="background:'+d.color+'"></span><span class="ttl">'+d.title+'</span><span class="num">#'+id+'</span><button type="button" class="nbyp" title="启用 / 忽略该节点参数（关闭时直接借过）"><span class="knob"></span></button><button type="button" class="ndel" title="删除这个节点">×</button></div><div class="bd">'+d.build({id})+'</div>';
+  let html='<div class="hd"><span class="ic" style="background:'+d.color+'"></span><span class="ttl">'+d.title+'</span><span class="num">#'+id+'</span>'+(type==='prompt'?'<span class="pcnt"></span>':'')+'<button type="button" class="nbyp" title="启用 / 忽略该节点参数（关闭时直接借过）"><span class="knob"></span></button><button type="button" class="ndel" title="删除这个节点">×</button></div><div class="bd">'+d.build({id})+'</div>';
   const skipIn=(type==='prompt'&&curPreset()==='plain');   // 文生图无素材输入，不渲染 media 端口
   d.in.forEach((p,i)=>{if(skipIn)return;html+='<div class="port in" data-port="in" data-name="'+p+'" style="top:'+(38+i*18)+'px"></div>';});
   d.out.forEach((p,i)=>html+='<div class="port out" data-port="out" data-name="'+p+'" style="top:'+(38+i*18)+'px"></div>');
@@ -1121,7 +1158,7 @@ function addNode(type,x,y,uid){
     rz.ondblclick=e=>{e.stopPropagation();resetSize(n);};
   });
   el.querySelectorAll('[data-act]').forEach(b=>b.onclick=e=>{const a=b.dataset.act;
-    if(a==='pick')pickMedia();if(a==='clrp'){const t=$('prompt');if(t)t.value='';saveDraftSoon();}if(a==='addLora')addLoraRow();
+    if(a==='pick')pickMedia();if(a==='addLora')addLoraRow();
     if(a==='pickCkpt'){e.stopPropagation();const inp=n.el.querySelector('#ckpt');if(inp)pickCkptFile(inp);}
     if(a==='pickFile'){e.stopPropagation();const inp=n.el.querySelector('#'+b.dataset.target);if(inp)pickCkptFile(inp);}
     if(a==='histCkpt'){e.stopPropagation();const kind=b.dataset.target||'ckpt';const box=n.el.querySelector('.ckpt-hist[data-kind="'+kind+'"]');if(box){const willOpen=!box.classList.contains('on');if(willOpen)closeAllDrops(box);renderCkptHist(n,kind);if(willOpen)placeDrop(box,b);box.classList.toggle('on',willOpen);}}});
@@ -1137,6 +1174,7 @@ function addNode(type,x,y,uid){
     const fitSeed=()=>{seedInp.style.width=Math.min(12,Math.max(3,seedInp.value.length+1))+'ch';};
     seedInp._fitSeed=fitSeed;seedInp.addEventListener('input',fitSeed);fitSeed();
   }
+  if(type==='prompt'){renderPromptGroups();bindPromptGroups(n);}
   if(type==='ref'){
     /* 整个参考素材节点都可拖入文件（拖到虚线框或卡片上都行） */
     const dz=el.querySelector('.dropzone');
@@ -1663,9 +1701,73 @@ function renderMedia(){
     x.onclick=ev=>{ev.stopPropagation();S.media.splice(i,1);renderMedia();};
     c.appendChild(x);box.appendChild(c);
   });
-  const tb=$('tagbtns');if(tb){tb.innerHTML='';S.media.forEach(m=>{const b=document.createElement('button');b.className='tbtn';b.style.cssText='font-size:10px';b.textContent=tagOf(m);b.onclick=()=>insertTag(tagOf(m));tb.appendChild(b);});}
+  document.querySelectorAll('.node[data-type="prompt"] .tagbtns').forEach(tb=>{
+    tb.innerHTML='';S.media.forEach(m=>{const b=document.createElement('button');b.className='tbtn';b.style.cssText='font-size:10px';b.textContent=tagOf(m);
+      b.onclick=()=>insertTag(tagOf(m),tb.closest('.pgrp'));tb.appendChild(b);});
+  });
   saveDraftSoon();}
-function insertTag(txt){const ta=$('prompt');if(!ta)return;const s=ta.selectionStart??ta.value.length,e=ta.selectionEnd??ta.value.length;ta.value=ta.value.slice(0,s)+txt+ta.value.slice(e);ta.focus();ta.selectionStart=ta.selectionEnd=s+txt.length;saveDraftSoon();}
+function insertTag(txt,grp){
+  const ta=grp?grp.querySelector('.ptext'):(document.activeElement&&document.activeElement.classList&&document.activeElement.classList.contains('ptext')?document.activeElement:$('prompt'));
+  if(!ta)return;const s=ta.selectionStart??ta.value.length,e=ta.selectionEnd??ta.value.length;
+  ta.value=ta.value.slice(0,s)+txt+ta.value.slice(e);ta.focus();ta.selectionStart=ta.selectionEnd=s+txt.length;
+  updatePromptFoot();saveDraftSoon();}
+/* 提示词多组：以 DOM 为真相源，合并启用组就是送引擎的提示词（换行拼接） */
+function promptGroupEls(){const pn=nodes.find(n=>n.type==='prompt');return pn?[...pn.el.querySelectorAll('.pgrp')]:[];}
+function promptGroupsData(){return promptGroupEls().map(g=>({t:g.querySelector('.pttl')?g.querySelector('.pttl').textContent:'提示词补充',
+  on:!g.classList.contains('off'),v:g.querySelector('.ptext')?g.querySelector('.ptext').value:''}));}
+function promptText(){return promptGroupsData().filter(g=>g.on).map(g=>g.v.trim()).filter(Boolean).join('\n');}
+function updatePromptFoot(){
+  const pn=nodes.find(n=>n.type==='prompt');if(!pn)return;
+  const gs=promptGroupEls(),on=gs.filter(g=>!g.classList.contains('off'));
+  gs.forEach((g,i)=>{const st=g.querySelector('.pgrow strong');if(st)st.textContent='组 '+String(i+1).padStart(2,'0');});
+  const c=pn.el.querySelector('.pcnt');if(c)c.textContent=gs.length+' 组 · '+on.length+' 组启用';
+  const s=pn.el.querySelector('.psum');if(s)s.textContent='送引擎顺序：'+(on.length?on.map(g=>g.querySelector('.pgrow strong').textContent).join(' → ')+'（换行拼接）':'无启用组');}
+function renderPromptGroups(list){
+  const pn=nodes.find(n=>n.type==='prompt');if(!pn)return;
+  const box=pn.el.querySelector('.pgroups');if(!box)return;
+  const arr=(Array.isArray(list)&&list.length)?list:[{t:'主提示词',on:true,v:''}];
+  const ph=(curPreset()==='plain')?'描述画面…':'描述画面… 用 <Picture 1> 指代素材';
+  box.innerHTML='';
+  arr.slice(0,20).forEach((g,i)=>{
+    if(i>0){const l=document.createElement('div');l.className='plink';l.innerHTML='<span>│</span><span>连并到下一组 ↓</span>';box.appendChild(l);}
+    const d=document.createElement('div');d.className='pgrp'+(g.on===false?' off':'');
+    d.innerHTML='<div class="pgrow"><span class="ppill'+(g.on===false?'':' on')+'" data-act="ptog" title="启用 / 关闭这一组"><i></i></span>'+
+      '<strong>组 '+String(i+1).padStart(2,'0')+'</strong><span class="pttl">'+escHtml(g.t||'提示词补充')+'</span>'+
+      '<span class="pacts"><button type="button" class="pbtn" data-act="pup">上移</button><button type="button" class="pbtn" data-act="pdown">下移</button><button type="button" class="pbtn" data-act="pdel">删除</button></span></div>'+
+      '<textarea class="ptext"'+(i===0?' id="prompt"':'')+' spellcheck="false" placeholder="'+ph+'"></textarea>'+
+      '<div class="pbar"><span class="plabel">快捷栏</span><div class="tagbtns"></div><button type="button" class="tbtn" data-act="clrp" style="font-size:11px;padding:4px 10px;flex:0 0 auto" title="清空本组">清空本组</button></div>';
+    const ta=d.querySelector('.ptext');ta.value=(typeof g.v==='string')?g.v:'';
+    box.appendChild(d);
+  });
+  renderMedia();updatePromptFoot();
+}
+function bindPromptGroups(n){
+  const bd=n.el.querySelector('.bd');if(!bd)return;
+  bd.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('ptext')){updatePromptFoot();saveDraftSoon();}});
+  bd.addEventListener('click',e=>{
+    const b=e.target.closest('[data-act]');if(!b)return;
+    const a=b.dataset.act;if(a==='ptext'||b.tagName==='TEXTAREA')return;
+    const g=b.closest('.pgrp'),arr=promptGroupsData(),gi=g?promptGroupEls().indexOf(g):-1;
+    if(a==='addPgrp'){
+      if(arr.length>=20)return msg('提示词组最多 20 组');
+      arr.push({t:'提示词补充',on:true,v:''});
+    }else{
+      if(gi<0)return;
+      if(a==='ptog')arr[gi].on=!arr[gi].on;
+      else if(a==='pup'&&gi>0){[arr[gi-1],arr[gi]]=[arr[gi],arr[gi-1]];}
+      else if(a==='pdown'&&gi<arr.length-1){[arr[gi+1],arr[gi]]=[arr[gi],arr[gi+1]];}
+      else if(a==='pdel'){if(arr.length<=1)return msg('至少保留一组提示词');arr.splice(gi,1);}
+      else if(a==='clrp'){arr[gi].v='';arr[gi].on=true;}
+      else return;
+    }
+    renderPromptGroups(arr);
+    if(a==='addPgrp'){
+      const needH=Math.min(600,n.el.offsetHeight+Math.round((g?g.offsetHeight:150)/view.k));
+      if(n.h&&needH>n.h){n.h=needH;n.el.style.height=n.h+'px';n.el.classList.add('hset');}
+    }
+    saveDraftSoon();
+  });
+}
 
 /* 草稿：参考素材 / 提示词 / 生成参数 / 高级参数 自动存盘（后端 draft.json + localStorage 镜像），下次打开自动恢复 */
 const DRAFT_KEY='telaUI.draft.v1';
@@ -1689,13 +1791,12 @@ function renderScratch(n){
 }
 /* 交换主提示词：这块草稿板的内容 ↔ 主提示词节点的内容，两者对调（你进我退） */
 function swapScratch(n){
-  const main=$('prompt');if(!main)return;
   const draft=n&&n.el&&n.el.querySelector('.draftText');if(!draft)return;
-  const d=draft.value,m=main.value;
-  draft.value=m;main.value=d;
+  const d=draft.value,m=promptText();if(!m&&!d)return;
+  draft.value=m;renderPromptGroups([{t:'主提示词',on:true,v:d}]);
   const r=scratchOf(n.uid);if(r)r.text=m;   // 草稿板现在装着原来的主提示词
   saveDraftSoon();
-  try{main.selectionStart=main.selectionEnd=main.value.length;}catch(e){}
+  const main=$('prompt');try{main&&(main.selectionStart=main.selectionEnd=main.value.length);}catch(e){}
   msg('已与主提示词交换');
 }
 /* 角落按钮：新建一个草稿板节点，放在当前视口中心附近 */
@@ -1861,7 +1962,9 @@ function normMode(m){
   }
   const hidden={};if(m.hidden&&typeof m.hidden==='object'){for(const k in m.hidden)if(m.hidden[k])hidden[k]=1;}
   const bypass=Array.isArray(m.bypass)?m.bypass.filter(x=>typeof x==='string'):[];
-  return {prompt:typeof m.prompt==='string'?m.prompt:'',media,param,extra,loras,canvas,notes,hidden,bypass};
+  const pgroups=Array.isArray(m.pgroups)?m.pgroups.filter(x=>x&&typeof x==='object').slice(0,20).map(x=>({
+    t:typeof x.t==='string'?x.t.slice(0,40):'提示词补充',on:x.on!==false,v:typeof x.v==='string'?x.v.slice(0,16000):''})):null;
+  return {prompt:typeof m.prompt==='string'?m.prompt:'',pgroups,media,param,extra,loras,canvas,notes,hidden,bypass};
 }
 function collectMode(){
   syncCanvas();
@@ -1887,7 +1990,7 @@ function collectMode(){
     const pv=p?pathValue(p).trim():'';   // 草稿要存 data-full 全路径，不能只存显示态文件名
     if(pv)loras.push({path:pv,strength:(s&&s.value.trim())||'1.0'});
   });
-  return {prompt:($('prompt')?$('prompt').value:''),
+  return {prompt:promptText(),pgroups:promptGroupsData(),
     media:S.media.map(m=>({path:m.path,name:m.name,kind:m.kind,url:m.url,size:m.size,w:m.w,h:m.h,ar:m.ar,thumb:m.thumb})),param,extra,loras,
     canvas:{pos:JSON.parse(JSON.stringify(savedPos)),view:savedView?{x:savedView.x,y:savedView.y,k:savedView.k}:null},
     notes:nodes.filter(n=>n.type==='scratch').map(n=>{
@@ -1923,7 +2026,7 @@ function applyMode(m,preset){
   }
   renderLoras(m&&m.loras?m.loras:[]);
   if(m){
-    const ta=$('prompt');if(ta&&typeof m.prompt==='string')ta.value=m.prompt;
+    renderPromptGroups(Array.isArray(m.pgroups)&&m.pgroups.length?m.pgroups:(typeof m.prompt==='string'?[{t:'主提示词',on:true,v:m.prompt}]:null));
     const par=paramNode();
     if(par&&m.param&&typeof m.param==='object'){
       ['size','sizeMode','sizeW','sizeH','frames','seed','seedAfter','audio','refsize','vram','repeat'].forEach(k=>{
@@ -2114,8 +2217,8 @@ function layout(preset){
     if(preset==='plain'&&par)par.el.querySelectorAll('.img-ref').forEach(el=>el.style.display='none');
   }
   /* 提示词占位文案按模式：只有含参考素材的模式才提示 <Picture 1> */
-  {const pt=nodes.find(n=>n.type==='prompt'),ta=pt&&pt.el.querySelector('#prompt');
-   if(ta)ta.placeholder=(preset==='plain')?'描述画面…':'描述画面… 用 <Picture 1> 指代素材';}
+  {const pt=nodes.find(n=>n.type==='prompt');
+   if(pt)pt.el.querySelectorAll('.ptext').forEach(ta=>ta.placeholder=(preset==='plain')?'描述画面…':'描述画面… 用 <Picture 1> 指代素材');}
 
   /* 草稿板：按当前模式的实例数组创建任意多个可拖动节点 */
   (SCRATCH[preset]||[]).forEach(rec=>{
@@ -2206,7 +2309,7 @@ async function waitJobDone(job){
 $('go').onclick=async()=>{
   const off=t=>nodes.some(n=>n.type===t&&n.off);   // 胶囊开关关闭 = 旁路，忽略该节点全部参数
   if(off('prompt'))return fail('提示词节点已关闭，请点开胶囊开关后再运行');
-  const ta=$('prompt'),prompt=ta?ta.value.trim():'';if(!prompt)return fail('提示词不能为空');
+  const prompt=promptText();if(!prompt)return fail('提示词不能为空');
   const par=paramNode(),ex=nodes.find(n=>n.type==='extra');
   const isImage=!!(par&&par.type==='imageParam');
   if(isImage&&SERVER_IMAGE_MODE!==true)return fail('请重启「启动界面.bat」：图片生成需要新版后端（当前后端仍按视频出片）');
