@@ -814,7 +814,9 @@ function lockRootScroll(){
 }
 addEventListener('scroll',lockRootScroll,{passive:true});
 document.body.addEventListener('scroll',lockRootScroll,{passive:true});
-function applyView(){closeSelMenu();canvas.scrollTop=0;canvas.scrollLeft=0;world.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.k+')';$('zoomLbl').textContent=Math.round(view.k*100)+'%';drawWires();}
+/* 连线在 #world 内、坐标是世界坐标，平移/缩放只改 #world 的 transform，
+   无需重算 solveWire（每帧 20ms+），直接用合成层完成，游戏占 CPU 时也顺滑 */
+function applyView(){closeSelMenu();if(canvas.scrollTop)canvas.scrollTop=0;if(canvas.scrollLeft)canvas.scrollLeft=0;world.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.k+')';$('zoomLbl').textContent=Math.round(view.k*100)+'%';}
 canvas.addEventListener('mousedown',e=>{if(e.button!==0)return;if(e.target===canvas||e.target===world||e.target===wires){e.preventDefault();const s=window.getSelection&&window.getSelection();if(s&&s.removeAllRanges)s.removeAllRanges();pan={sx:e.clientX,sy:e.clientY,ox:view.x,oy:view.y,btn:0};canvas.classList.add('panning');}});
 /* 中键：按在画布内任何东西上（节点标题、输入框、文本、端口…）都只拖动整个画布；
    在捕获阶段截断事件，后面的节点拖拽/连线/缩放/选字/控件交互全部不触发，并屏蔽中键自动滚动 */
@@ -839,13 +841,13 @@ window.addEventListener('mousemove',e=>{
     view.x=pan.ox+(e.clientX-pan.sx);view.y=pan.oy+(e.clientY-pan.sy);applyView();return;
   }
   if(resize){applyResize(e);return;}
-  if(dragNode){const n=dragNode.n;n.x=dragNode.ox+(e.clientX-dragNode.sx)/view.k;n.y=dragNode.oy+(e.clientY-dragNode.sy)/view.k;n.el.style.left=n.x+'px';n.el.style.top=n.y+'px';drawWires();}
-  if(dragWire){const r=canvas.getBoundingClientRect();dragWire.mx=(e.clientX-r.left-view.x)/view.k;dragWire.my=(e.clientY-r.top-view.y)/view.k;drawWires();}
+  if(dragNode){const n=dragNode.n;n.x=dragNode.ox+(e.clientX-dragNode.sx)/view.k;n.y=dragNode.oy+(e.clientY-dragNode.sy)/view.k;n.el.style.left=n.x+'px';n.el.style.top=n.y+'px';scheduleWires();}
+  if(dragWire){const r=canvas.getBoundingClientRect();dragWire.mx=(e.clientX-r.left-view.x)/view.k;dragWire.my=(e.clientY-r.top-view.y)/view.k;scheduleWires();}
 });
 window.addEventListener('mouseup',e=>{
   if(pan&&pan.btn!==undefined&&e.button!==pan.btn)return;
   const moved=!!pan||!!dragNode;endResize();pan=null;dragNode=null;canvas.classList.remove('panning');document.body.classList.remove('midpan');
-  if(dragWire){dragWire=null;drawWires();}if(moved)saveCanvasSoon();
+  if(dragWire){dragWire=null;if(wireRaf){cancelAnimationFrame(wireRaf);wireRaf=0;}drawWires();}else flushWires();if(moved)saveCanvasSoon();
 });
 canvas.addEventListener('wheel',e=>{
   /* 鼠标在文本域/参考图列表等可滚区域里、且还有内容可滚时：放行原生滚动，别抢去缩放画布 */
@@ -991,7 +993,7 @@ function applyResize(e){
       const share=dy/k;
       tas.forEach((t,i)=>{t.style.height=Math.max(0,Math.round(r.taH[i]+share))+'px';});
     }
-    autoFit(n);drawWires();return;
+    autoFit(n);scheduleWires();return;
   }
   let w=r.ow,h=r.oh,x=r.ox;
   const minW=MIN_W[n.type]||200,minH=minNodeH(n);
@@ -1005,7 +1007,7 @@ function applyResize(e){
     n.h=Math.round(h);n.el.style.height=n.h+'px';n.el.classList.add('hset');
   }
   if(AUTO_H[n.type])autoFit(n);   // 宽度变了内容换行可能变高，立刻重算
-  drawWires();
+  scheduleWires();
 }
 function endResize(){
   if(!resize)return;
@@ -1239,7 +1241,10 @@ window.addEventListener('mouseup',e=>{
 */
 const VPORT_PAD=8;
 const HIT_PAD=10;          // 曲线离节点安全距离
-function rectOf(n){return{x:n.x,y:n.y,w:nodeW(n),h:nodeH(n)};}
+/* 单次 drawWires 内节点尺寸不会变：缓存 rectOf，避免上万次 offsetWidth/offsetHeight 触发同步排版 */
+let _rectCache=null;
+function rectOf(n){if(_rectCache){let r=_rectCache.get(n);if(!r){r={x:n.x,y:n.y,w:nodeW(n),h:nodeH(n)};_rectCache.set(n,r);}return r;}
+  return{x:n.x,y:n.y,w:nodeW(n),h:nodeH(n)};}
 function edgePoint(n,edge,t){const r=rectOf(n),pad=VPORT_PAD;t=Math.max(.08,Math.min(.92,t));
   if(edge==='l')return{x:r.x-pad,y:r.y+t*r.h};
   if(edge==='r')return{x:r.x+r.w+pad,y:r.y+t*r.h};
@@ -1636,8 +1641,16 @@ function separateT(n,edge,t,slots){
 function slotUse(n,edge,slots,t){const k=slotKey(n,edge);(slots[k]=slots[k]||[]).push(t);}
 
 
+// 拖动期间把布线合并到每帧最多一次（高刷鼠标事件可能一帧来 2~4 次，每次 20ms+ 会直接拖垮帧率）
+let wireRaf=0;
+function scheduleWires(){if(wireRaf)return;wireRaf=requestAnimationFrame(()=>{wireRaf=0;drawWires();});}
+function flushWires(){if(wireRaf){cancelAnimationFrame(wireRaf);wireRaf=0;drawWires();}}
 // 统一布线引擎入口：每条线一次 solveWire 决策，槽位全局协调
 function drawWires(){
+  _rectCache=new Map();
+  try{_drawWires();}finally{_rectCache=null;}
+}
+function _drawWires(){
   world.querySelectorAll('.vport').forEach(el=>el.remove());   // 清掉旧虚拟端口
   document.querySelectorAll('.port').forEach(el=>el.classList.remove('connected'));
   const slots={};                                              // 入口槽位全局协调（多线分入口）
