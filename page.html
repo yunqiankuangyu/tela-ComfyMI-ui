@@ -1221,7 +1221,7 @@ function watchPromptTextareaSizes(){
     for(const e of es){
       const t=e.target,h=t.offsetHeight;
       if(t._lastPH===undefined){t._lastPH=h;continue;}
-      if(t._lastPH!==h){t._lastPH=h;saveDraftSoon();}
+      if(t._lastPH!==h){t._lastPH=h;saveDraftSoon();scheduleWires();}
     }
   });
   pn.el.querySelectorAll('.ptext').forEach(t=>{t._lastPH=t.offsetHeight;pgResizeObs.observe(t);});
@@ -1250,7 +1250,7 @@ function bindPromptGroups(n){
       const needH=Math.min(600,n.el.offsetHeight+Math.round((g?g.offsetHeight:150)/view.k));
       if(n.h&&needH>n.h){n.h=needH;n.el.style.height=n.h+'px';n.el.classList.add('hset');}
     }
-    saveDraftSoon();
+    scheduleWires();saveDraftSoon();
   });
 }
 
