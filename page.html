@@ -892,7 +892,7 @@ const DEF={
 let wiresData=[];
 /* 节点尺寸（可拖拽调整，按节点类型记忆在 localStorage） */
 const DEF_W={ref:270,prompt:300,param:290,imageParam:290,out:380,extra:290,lora:440,dither:270,scratch:280};
-const MIN_W={ref:220,prompt:240,param:280,imageParam:280,out:260,extra:300,lora:400,dither:250,scratch:220};
+const MIN_W={ref:220,param:280,imageParam:280,out:260,extra:300,lora:400,dither:250,scratch:220};
 /* 最小高度按内容折算：高级参数 4 个输入框≈192px + 间距/内边距/底栏/标题≈130px，故 extra 不低于 320 */
 const MIN_H={ref:170,prompt:180,param:340,imageParam:310,out:200,extra:330,lora:160,dither:190,scratch:190};
 /* 自动高度：表单类节点不设固定 height，由内容天然撑开，杜绝滚动条；上下留白靠 .bd 对称 padding，
@@ -960,27 +960,36 @@ function minNodeH(n){
 function applyResize(e){
   const r=resize,n=r.n,dx=(e.clientX-r.sx)/view.k,dy=(e.clientY-r.sy)/view.k;
   if(n.type==='prompt'){
-    /* 提示词节点高度永远由内容（各组 textarea + 快捷栏）撑开，不写死 n.h、不加 hset，
-       既不裁切也不留空白；底/角拖柄把 Δ 双向均分给各组 textarea，下限为各自内容自然高度。 */
-    const minW=MIN_W.prompt||200;
+    /* 提示词节点高度由各组当前实际高度撑开，不写死 n.h、不加 hset；
+       最小宽度按内部不可压缩元素实算，不写死定值；
+       四边拖柄只做增量分配，绝不清掉用户用原生手柄设的文本区高度，也不按全文内容把组弹开。 */
+    const el=n.el;
+    if(!r.minW){
+      const fixedW=box=>{
+        if(!box)return 0;
+        const cs=getComputedStyle(box),gap=parseFloat(cs.columnGap)||0;
+        const kids=[...box.children].filter(c=>!c.classList.contains('pttl')&&!c.classList.contains('tagbtns')&&!c.classList.contains('psum')&&getComputedStyle(c).display!=='none');
+        return kids.reduce((s,c)=>s+c.offsetWidth,0)+Math.max(0,kids.length-1)*gap;
+      };
+      const row=el.querySelector('.pgrp .pgrow'),bar=el.querySelector('.pgrp .pbar'),foot=el.querySelector('.pfoot');
+      const bd=el.querySelector('.bd'),bcs=bd?getComputedStyle(bd):null;
+      const pgrp=el.querySelector('.pgrp'),gcs=pgrp?getComputedStyle(pgrp):null;
+      const pad=(bcs?(parseFloat(bcs.paddingLeft)||0)+(parseFloat(bcs.paddingRight)||0):20)
+               +(gcs?(parseFloat(gcs.paddingLeft)||0)+(parseFloat(gcs.paddingRight)||0):18)
+               +(gcs?(parseFloat(gcs.borderLeftWidth)||0)+(parseFloat(gcs.borderRightWidth)||0):2);
+      r.minW=Math.max(80,Math.ceil(Math.max(fixedW(row),fixedW(bar),fixedW(foot))+pad));
+    }
+    const minW=r.minW;
     let w=r.ow,x=r.ox;
     if(r.dir==='r'||r.dir==='br')w=Math.max(minW,r.ow+dx);
     if(r.dir==='bl'){w=Math.max(minW,r.ow-dx);x=r.ox+(r.ow-w);}
     n.w=Math.round(w);n.x=x;
     n.el.style.width=n.w+'px';n.el.style.left=n.x+'px';
-    const tas=[...n.el.querySelectorAll('.ptext')],k=tas.length;
-    if(k){
-      if(!r.taH){
-        r.taH=tas.map(t=>t.offsetHeight);
-        r.taMin=tas.map(t=>{const prev=t.style.height;t.style.height='';const m=t.offsetHeight;t.style.height=prev;return m;});
-      }
-      const dirW=(r.dir==='r'||r.dir==='br'||r.dir==='bl');
-      const dirH=(r.dir==='b'||r.dir==='br'||r.dir==='bl');
-      if(dirW)tas.forEach(t=>{t.style.height='';});   // 宽度变化引起换行后按内容自适应，不留余白
-      if(dirH){
-        const share=dy/k;
-        tas.forEach((t,i)=>{t.style.height=Math.max(r.taMin[i],Math.round(r.taH[i]+share))+'px';});
-      }
+    const tas=[...el.querySelectorAll('.ptext')],k=tas.length;
+    if((r.dir==='b'||r.dir==='br'||r.dir==='bl')&&k){
+      if(!r.taH)r.taH=tas.map(t=>t.offsetHeight);
+      const share=dy/k;
+      tas.forEach((t,i)=>{t.style.height=Math.max(0,Math.round(r.taH[i]+share))+'px';});
     }
     autoFit(n);drawWires();return;
   }
