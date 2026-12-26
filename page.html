@@ -211,7 +211,7 @@ html[data-theme="dark"] .qbadge{background:#352C27;border-color:#6B4B34;box-shad
 .node[data-type="prompt"] .ppill i{width:9px;height:9px;border-radius:50%;background:var(--mute);transition:transform .15s}
 .node[data-type="prompt"] .ppill.on{background:var(--c,var(--acc));border-color:var(--c,var(--acc))}
 .node[data-type="prompt"] .ppill.on i{background:#fff;transform:translateX(13px)}
-.node[data-type="prompt"] textarea.ptext{width:100%;min-height:56px;resize:vertical;margin:0;box-sizing:border-box;field-sizing:content}
+.node[data-type="prompt"] textarea.ptext{width:100%;min-height:0;resize:vertical;margin:0;box-sizing:border-box;field-sizing:content}
 .node[data-type="prompt"] .plink{display:flex;align-items:center;gap:8px;padding:6px 0 6px 14px;font-size:11px;color:var(--mute)}
 .node[data-type="prompt"] .pgrp>.pbar{border:0;background:transparent;padding:0}
 .node[data-type="prompt"] .pbar .plabel{font-size:11px;color:var(--mute);flex:0 0 auto}
@@ -972,7 +972,7 @@ function applyResize(e){
     if(k){
       if(!r.taH){
         r.taH=tas.map(t=>t.offsetHeight);
-        r.taMin=tas.map(t=>{const prev=t.style.height;t.style.height='';const m=Math.max(56,t.offsetHeight);t.style.height=prev;return m;});
+        r.taMin=tas.map(t=>{const prev=t.style.height;t.style.height='';const m=t.offsetHeight;t.style.height=prev;return m;});
       }
       const dirW=(r.dir==='r'||r.dir==='br'||r.dir==='bl');
       const dirH=(r.dir==='b'||r.dir==='br'||r.dir==='bl');
