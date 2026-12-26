@@ -24,11 +24,8 @@
 .node .ckptrow .pclr{flex:none;display:none;border:0;background:none;color:var(--mute);font-size:14px;line-height:1;padding:0 5px;cursor:pointer}
 .node .ckptrow.has .pclr{display:inline-block}
 .node .ckptrow .pclr:hover{color:var(--bd,#f04438)}
-.node .extraWrap{flex:1;display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0}
-.node .extraWrap #extra{width:100%;min-width:0;background:none;border:0;border-radius:0;box-shadow:none;padding:5px 4px}
-.node .extraChips{display:flex;gap:4px;flex:none;flex-wrap:wrap}
-.node .extraChips button{background:var(--field);border:1px solid var(--field-bd);border-radius:6px;color:var(--mute);font-size:10px;padding:3px 6px;cursor:pointer;transition:border-color .12s,background .12s,color .12s}
-.node .extraChips button.on{border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
+.node .extraWrap{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
+.node .extraWrap #extra{flex:1;min-width:60px;background:none;border:0;border-radius:0;box-shadow:none;padding:5px 4px}
 .node[data-type="prompt"] .hd .pcnt{display:flex;align-items:center;gap:3px}
 .node[data-type="prompt"] .hd .pcnt i{display:block;width:12px;height:5px;border-radius:99px;background:var(--field-bd);transition:background .15s}
 .node[data-type="prompt"] .hd .pcnt i.on{background:var(--f,var(--acc))}
@@ -341,7 +338,7 @@ const DEF={
   imageParam:{title:'图片生成参数',color:'var(--c-image)',in:['prompt','lora'],out:['params'],build:n=>`<div class="fld"><label title="输出画面分辨率，像素越大越清晰、越占显存">尺寸</label><div class="size-select"><select id="sizeMode" title="尺寸来源：预设 / 自定义"><option value="preset">预设</option><option value="custom">自定义</option></select></div></div><div class="size-custom"><label class="size-plabel">分辨率</label><select id="size" title="输出画面分辨率，像素越大越清晰、越占显存"><option value="768x768">768×768 方图</option><option value="1024x1024" selected>1024×1024 方图</option><option value="896x1152">896×1152 竖图</option><option value="1152x896">1152×896 横图</option><option value="576x1024">576×1024 竖</option><option value="1024x576">1024×576 横</option><option value="1280x704">1280×704 横</option><option value="1344x768">1344×768 横</option><option value="3840x2560">3840×2560 大图</option></select><div class="size-inputs"><input id="sizeW" inputmode="numeric" placeholder="宽" title="自定义输出宽度（像素）"><span class="sep">×</span><input id="sizeH" inputmode="numeric" placeholder="高" title="自定义输出高度（像素）"><button type="button" class="size-swap" title="交换宽高">⇄</button></div></div><div class="size-hint"></div><div class="fld"><label title="随机种子：相同种子与参数可复现同一结果">种子</label><div class="seedrow"><button type="button" id="seedDice" title="立刻随机一个种子">🎲</button><input id="seed" value="42" inputmode="numeric" autocomplete="new-password" title="随机种子：相同种子与参数可复现同一结果"><select id="seedAfter" title="生成后种子怎么变（同 ComfyUI）：固定 / 随机 / +1 / −1"><option value="fixed">固定</option><option value="random" selected>随机</option><option value="inc">+1</option><option value="dec">−1</option></select></div></div><div class="fld"><label title="重复轮次：一次运行连续生成 N 次；种子为随机时每轮都会重新随机，不会重复同一颗种子">重复轮次</label><input id="repeat" type="number" min="1" max="10" value="1" inputmode="numeric" title="连续生成次数（1~10）；种子为随机时每轮重新摇种子"></div><div class="fld img-ref"><label title="参考图送入模型的分辨率：orig=按原图像素送入，不缩放（几像素细节保留最好，但显存吃紧）；match=缩到输出尺寸；1.5mp/1.2mp/0.92mp/0.6mp/0.45mp/0.3mp=降采样省显存。都不改变最终输出清晰度。">参考图分辨率</label><select id="refsize" title="orig 原图不压缩（显存吃紧）/ match 适配输出 / 1.5mp、1.2mp、0.92mp、0.6mp、0.45mp、0.3mp 降采样省显存"><option value="orig" selected>原图（不压缩）</option><option value="match">适配输出</option><option value="1.5mp">1.5MP</option><option value="1.2mp">1.2MP</option><option value="0.92mp">0.92MP</option><option value="0.6mp">0.6MP（省显存）</option><option value="0.45mp">0.45MP</option><option value="0.3mp">0.3MP</option></select></div><div class="fld"><label title="限制推理可用显存档位，显存不足时调低">显存</label>${vramOpts('7gb')}</div>`},
   lora:{title:'LoRA 加载器',color:'var(--c-lora)',in:[],out:['lora'],build:n=>`<div class="loraRows" id="loraRows_${n.id}"></div><button class="tbtn" data-act="addLora" style="font-size:11px;padding:4px">＋ 添加 LoRA</button>`},
   out:{title:'输出',color:'var(--c-out)',in:['params'],out:[],build:n=>`<div class="rndbar" id="rndBtns"></div><div class="preview" id="preview">等待运行…</div><div class="progline"><i id="pBar"></i><span id="pTitle">待机</span><span id="pEst" style="flex:0 0 auto"></span></div><div class="hint footnote" id="outInfo">成片会出现在这里</div>`},
-  extra:{title:'高级参数',color:'var(--c-extra)',in:[],out:['extra'],build:n=>`<div class="fld"><label>主权重</label><div class="ckptrow"><input id="ckpt" placeholder="默认" autocomplete="new-password"><button type="button" class="ckpt-btn" data-act="pickCkpt" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" title="最近使用的模型">▾</button><div class="ckpt-hist" data-kind="ckpt"></div></div></div><div class="fld"><label>文本编码器</label><div class="ckptrow"><input id="te" placeholder="默认"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="te" title="选择模型">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="te" title="模型列表">▾</button><div class="ckpt-hist" data-kind="te"></div></div></div><div class="fld"><label>Image VAE</label><div class="ckptrow"><input id="vae" placeholder="默认"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="vae" title="选择模型">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="vae" title="模型列表">▾</button><div class="ckpt-hist" data-kind="vae"></div></div></div><div class="fld"><label>音频 VAE</label><div class="ckptrow"><input id="avvae" placeholder="默认"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="avvae" title="选择模型">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="avvae" title="模型列表">▾</button><div class="ckpt-hist" data-kind="avvae"></div></div></div><div class="fld"><label>附加参数</label><div class="extraWrap"><input id="extra" placeholder=""><div class="extraChips"><button type="button" data-chip="--attn fp8">--attn fp8</button><button type="button" data-chip="--quant text=int8">--quant text=int8</button></div></div></div>`},
+  extra:{title:'高级参数',color:'var(--c-extra)',in:[],out:['extra'],build:n=>`<div class="fld"><label>主权重</label><div class="ckptrow"><input id="ckpt" placeholder="默认" autocomplete="new-password"><button type="button" class="ckpt-btn" data-act="pickCkpt" title="打开文件选择对话框">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" title="最近使用的模型">▾</button><div class="ckpt-hist" data-kind="ckpt"></div></div></div><div class="fld"><label>文本编码器</label><div class="ckptrow"><input id="te" placeholder="默认"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="te" title="选择模型">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="te" title="模型列表">▾</button><div class="ckpt-hist" data-kind="te"></div></div></div><div class="fld"><label>Image VAE</label><div class="ckptrow"><input id="vae" placeholder="默认"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="vae" title="选择模型">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="vae" title="模型列表">▾</button><div class="ckpt-hist" data-kind="vae"></div></div></div><div class="fld"><label>音频 VAE</label><div class="ckptrow"><input id="avvae" placeholder="默认"><button type="button" class="ckpt-btn" data-act="pickFile" data-target="avvae" title="选择模型">📂</button><button type="button" class="ckpt-btn" data-act="histCkpt" data-target="avvae" title="模型列表">▾</button><div class="ckpt-hist" data-kind="avvae"></div></div></div><div class="fld"><label>附加参数</label><div class="extraWrap"><input id="extra" placeholder=""></div></div>`},
   dither:{title:'抖动噪点',color:'var(--c-image)',in:[],out:['dither'],build:n=>`<div class="dth"><div class="fld"><label>强度</label><div class="dthSteps" id="dthSteps"><button type="button" data-v="off" class="on"><i style="height:2px"></i></button><button type="button" data-v="1"><i style="height:8px"></i></button><button type="button" data-v="2"><i style="height:12px"></i></button><button type="button" data-v="3"><i style="height:16px"></i></button><button type="button" data-v="4"><i style="height:20px"></i></button></div><select id="ditherMode" hidden data-nosel><option value="off" selected>关闭</option><option value="1">弱</option><option value="2">中</option><option value="3">强</option><option value="4">更强</option></select></div><div class="fld"><label>颗粒</label><div class="dthKinds" id="dthKinds"><button type="button" data-v="random" class="on"><span class="rnd"></span></button><button type="button" data-v="ordered"><span class="ord"></span></button></div><select id="ditherKind" hidden data-nosel><option value="random" selected>随机颗粒</option><option value="ordered">有序抖动</option></select></div></div>`},
   scratch:{title:'草稿板',color:'var(--c-extra)',in:[],out:[],build:n=>`<textarea class="draftText" placeholder="写常用的提示词、片段、模板… 和提示词节点一样直接编辑，内容随草稿保存"></textarea><div class="row" style="flex-wrap:wrap"><button class="tbtn draftSwap" style="font-size:11px;padding:4px" title="把这块草稿的内容与主提示词节点互换（你进我退）">交换主提示词</button><button class="tbtn draftClear" style="font-size:11px;padding:4px" title="清空这块草稿板">清空</button></div>`}
 };
@@ -657,7 +654,6 @@ function addNode(type,x,y,uid){
     const fitSeed=()=>{seedInp.style.width=Math.min(12,Math.max(3,seedInp.value.length+1))+'ch';};
     seedInp._fitSeed=fitSeed;seedInp.addEventListener('input',fitSeed);fitSeed();
   }
-  if(type==='extra')bindExtraChips(n);
   if(type==='dither')bindDither(n);
   if(type==='prompt'){renderPromptGroups();bindPromptGroups(n);}
   if(type==='ref'){
@@ -1362,12 +1358,6 @@ function bindPathInput(inp){
   inp.addEventListener('blur',()=>{setPathValue(inp,inp.value);});
   inp.addEventListener('input',()=>{syncPathState(inp);saveDraftSoon();});
 }
-function syncExtraChips(n){
-  const el=n&&n.el?n.el:n,chip=el&&el.querySelector('.extraChips'),ext=el&&el.querySelector('#extra');
-  if(!chip||!ext)return;
-  const v=' '+String(ext.value||'').trim()+' ';
-  chip.querySelectorAll('button').forEach(b=>b.classList.toggle('on',v.includes(' '+b.dataset.chip+' ')));
-}
 function bindDither(n){
   const dm=n.el.querySelector('#ditherMode'),dk=n.el.querySelector('#ditherKind');
   const st=n.el.querySelector('#dthSteps'),kd=n.el.querySelector('#dthKinds');
@@ -1382,16 +1372,6 @@ function bindDither(n){
   if(dm)dm.addEventListener('change',sync);
   if(dk)dk.addEventListener('change',sync);
   sync();
-}
-function bindExtraChips(n){
-  const chip=n.el.querySelector('.extraChips'),ext=n.el.querySelector('#extra');
-  if(!chip||!ext)return;
-  chip.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();
-    const tok=b.dataset.chip,val=String(ext.value||'').trim(),has=(' '+val+' ').includes(' '+tok+' ');
-    ext.value=has?val.replace(tok,'').replace(/\s+/g,' ').trim():(val?val+' ':'')+tok;
-    syncExtraChips(n);saveDraftSoon();
-  });
-  syncExtraChips(n);
 }
 /* 模型路径历史：每个模式 × 每类(ckpt/te/vae)各记最近 3 次，按完整路径去重，最新在前 */
 const CKPT_HIST_KEY='telaUI.ckptHist.v2';
@@ -1610,7 +1590,6 @@ function applyMode(m,preset){
     const ex=nodes.find(n=>n.type==='extra');
     if(ex&&m.extra&&typeof m.extra==='object'){
       ['te','vae','avvae','extra'].forEach(k=>{const el=ex.el.querySelector('#'+k);if(el&&typeof m.extra[k]==='string'){(k==='extra')?el.value=m.extra[k]:setPathValue(el,m.extra[k]);}});
-      syncExtraChips(ex);
     }
     if(m.extra&&typeof m.extra==='object'){
       const dn=nodes.find(n=>n.type==='dither');
@@ -1770,7 +1749,6 @@ function layout(preset){
       setPathValue(ex.el.querySelector('#te'),'');   // 发版：留空，由用户按本机路径填写
       setPathValue(ex.el.querySelector('#vae'),'');  // 发版：留空，由用户按本机路径填写
       ex.el.querySelector('#extra').value='';
-      syncExtraChips(ex);
       /* 图片模式不出声：隐藏音频 VAE 行 */
       const avInp=ex.el.querySelector('#avvae');
       if(avInp){const row=avInp.closest('.fld')||avInp.closest('.ckptrow');if(row)row.style.display='none';
