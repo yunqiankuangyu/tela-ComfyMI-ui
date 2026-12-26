@@ -272,6 +272,29 @@ html[data-theme="dark"] .qbadge{background:#352C27;border-color:#6B4B34;box-shad
 .node .fld .size-select select:focus,.node .fld .seedrow input:focus,.node .fld .seedrow select:focus,
 .node .fld .seedrow button:focus,.node .fld .ckptrow input:focus,.node .fld .ckptrow button:focus{
   background:transparent;border:0;box-shadow:none}
+/* 自绘下拉：原生 select 仅作数据源，展示与弹层全由主题变量绘制，摆脱 Windows 系统灰白方块 */
+.node select{display:none}
+.node .selbtn{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1 1 auto;min-width:0;
+  background:transparent;border:0;border-radius:0;box-shadow:none;padding:5px 4px;cursor:pointer;
+  font:600 12px/1.5 inherit;color:var(--ink);text-align:right;white-space:nowrap;overflow:hidden}
+.node .selbtn .stxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node .selbtn .scar{flex:0 0 auto;width:7px;height:7px;border-right:1.6px solid var(--mute);
+  border-bottom:1.6px solid var(--mute);transform:translateY(-2px) rotate(45deg);transition:border-color .15s}
+.node .selbtn:hover .scar,.node .selbtn.on .scar{border-color:var(--c,var(--acc))}
+.node .selbtn.on .scar{transform:translateY(-2px) rotate(225deg)}
+.node .selbtn:disabled{opacity:.55;cursor:default}
+.node .fld>.selbtn{flex:1 1 auto;justify-content:flex-end}
+.node .fld .size-select>.selbtn{flex:1 1 0;min-width:0;justify-content:flex-end}
+.node .fld .size-select>.selbtn:last-child{flex:0 0 66px;justify-content:center}
+.node .fld .seedrow>.selbtn{flex:0 0 52px;justify-content:center}
+.selmenu{position:fixed;z-index:9999;min-width:110px;max-height:320px;overflow:auto;padding:4px;
+  border-radius:10px;background:var(--node-hd,var(--node));border:1px solid var(--field-bd);
+  box-shadow:0 14px 38px rgba(0,0,0,.45);font:12px/1.5 inherit;color:var(--ink)}
+.selmenu .opt{padding:7px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;color:var(--ink2);
+  transition:background .1s,color .1s}
+.selmenu .opt:hover,.selmenu .opt.sel{background:var(--c-soft,var(--acc-soft));color:var(--c-deep,var(--acc-deep))}
+.selmenu .opt.sel{font-weight:700}
+.selmenu .opt.sel::after{content:'✓';float:right;margin-left:14px}
 .node textarea{resize:vertical;min-height:96px;line-height:1.6;font-size:var(--tafs);background:#FFFDFB}
 .node .hint{font-size:10.5px;color:var(--mute);line-height:1.5}
 .chk{display:flex;gap:7px;align-items:center;font-size:11.5px;color:var(--ink2);cursor:pointer}
@@ -763,7 +786,7 @@ function lockRootScroll(){
 }
 addEventListener('scroll',lockRootScroll,{passive:true});
 document.body.addEventListener('scroll',lockRootScroll,{passive:true});
-function applyView(){canvas.scrollTop=0;canvas.scrollLeft=0;world.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.k+')';$('zoomLbl').textContent=Math.round(view.k*100)+'%';drawWires();}
+function applyView(){closeSelMenu();canvas.scrollTop=0;canvas.scrollLeft=0;world.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.k+')';$('zoomLbl').textContent=Math.round(view.k*100)+'%';drawWires();}
 canvas.addEventListener('mousedown',e=>{if(e.button!==0)return;if(e.target===canvas||e.target===world||e.target===wires){e.preventDefault();const s=window.getSelection&&window.getSelection();if(s&&s.removeAllRanges)s.removeAllRanges();pan={sx:e.clientX,sy:e.clientY,ox:view.x,oy:view.y,btn:0};canvas.classList.add('panning');}});
 /* 中键：按在画布内任何东西上（节点标题、输入框、文本、端口…）都只拖动整个画布；
    在捕获阶段截断事件，后面的节点拖拽/连线/缩放/选字/控件交互全部不触发，并屏蔽中键自动滚动 */
@@ -1945,6 +1968,65 @@ window.addEventListener('pagehide',()=>{if(draftDirty||draftTimer){saveDraftNow(
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(draftDirty||draftTimer)){saveDraftNow({beacon:true});}});
 
 /* 布局 */
+/* 自绘下拉：原生 select 仍作数据源与事件源，外观与弹出菜单全部跟随主题 */
+let SEL_MENU=null,SEL_OPEN=null;
+function closeSelMenu(){
+  if(SEL_MENU){SEL_MENU.remove();SEL_MENU=null;}
+  if(SEL_OPEN){SEL_OPEN.classList.remove('on');SEL_OPEN=null;}
+}
+function syncSelBtn(sel){
+  const btn=sel&&sel._selBtn;if(!btn)return;
+  const o=sel.options[sel.selectedIndex];
+  btn.querySelector('.stxt').textContent=o?o.textContent:'';
+  btn.disabled=!!sel.disabled;
+  btn.title=sel.title||'';
+}
+function mountCustomSelects(){
+  document.querySelectorAll('.node select').forEach(sel=>{
+    if(sel._selBtn)return;
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='selbtn';
+    btn.innerHTML='<span class="stxt"></span><i class="scar"></i>';
+    sel.parentNode.insertBefore(btn,sel.nextSibling);
+    sel._selBtn=btn;
+    syncSelBtn(sel);
+    const vd=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
+    Object.defineProperty(sel,'value',{configurable:true,get(){return vd.get.call(sel);},
+      set(v){vd.set.call(sel,v);syncSelBtn(sel);}});
+    const dd=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'disabled')||
+             Object.getOwnPropertyDescriptor(HTMLElement.prototype,'disabled');
+    if(dd)Object.defineProperty(sel,'disabled',{configurable:true,get(){return dd.get.call(sel);},
+      set(v){dd.set.call(sel,v);syncSelBtn(sel);}});
+    btn.onclick=e=>{
+      e.stopPropagation();
+      if(sel.disabled)return;
+      if(SEL_OPEN===btn){closeSelMenu();return;}
+      closeSelMenu();
+      SEL_OPEN=btn;btn.classList.add('on');
+      const m=document.createElement('div');m.className='selmenu';
+      [...sel.options].forEach((o,i)=>{
+        const d=document.createElement('div');d.className='opt'+(i===sel.selectedIndex?' sel':'');
+        d.textContent=o.textContent;
+        d.onclick=ev=>{ev.stopPropagation();sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));closeSelMenu();};
+        m.appendChild(d);
+      });
+      const r=btn.getBoundingClientRect();
+      document.body.appendChild(m);
+      if(m.offsetWidth<r.width)m.style.minWidth=r.width+'px';
+      let left=Math.max(6,Math.min(r.right-m.offsetWidth,window.innerWidth-m.offsetWidth-6));
+      let top=r.bottom+4;
+      if(top+m.offsetHeight>window.innerHeight-6)top=Math.max(6,r.top-m.offsetHeight-4);
+      m.style.left=left+'px';m.style.top=top+'px';
+      SEL_MENU=m;
+    };
+  });
+}
+document.addEventListener('pointerdown',e=>{
+  if(SEL_MENU&&!SEL_MENU.contains(e.target)&&!e.target.closest('.selbtn'))closeSelMenu();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSelMenu();});
+window.addEventListener('resize',closeSelMenu);
+
 function layout(preset){
   nodes.forEach(n=>n.el.remove());nodes=[];wiresData=[];nodeSeq=0;
   const Y=30;
@@ -2010,6 +2092,7 @@ function layout(preset){
     addNode('scratch',isFinite(rec.x)?rec.x:200,isFinite(rec.y)?rec.y:260,rec.uid);
   });
   applyVramCap(_vramCap);
+  mountCustomSelects();
   renderMedia();autoFitAll();drawWires();
   if(savedView&&isFinite(savedView.x)&&isFinite(savedView.y)&&isFinite(savedView.k)){
     view.x=savedView.x;view.y=savedView.y;view.k=Math.min(ZOOM_MAX,Math.max(ZOOM_MIN,savedView.k));applyView();
