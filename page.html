@@ -175,7 +175,6 @@ html[data-theme="dark"] .qbadge{background:#352C27;border-color:#6B4B34;box-shad
 .node.hset[data-type="out"] .bd{overflow:hidden}
 .node.hset[data-type="out"] .preview{flex:1 1 0;min-height:60px;aspect-ratio:auto}
 .node.hset[data-type="scratch"] .bd{overflow:hidden}
-.node.hset[data-type="prompt"] .bd{overflow:auto}
 .node.hset[data-type="ref"] .bd{overflow:hidden}
 .node.hset[data-type="ref"] .miniMedia{flex:1 1 0;max-height:none;min-height:36px}
 .node .bd label{font-size:11px;color:var(--mute)}
@@ -212,7 +211,7 @@ html[data-theme="dark"] .qbadge{background:#352C27;border-color:#6B4B34;box-shad
 .node[data-type="prompt"] .ppill i{width:9px;height:9px;border-radius:50%;background:var(--mute);transition:transform .15s}
 .node[data-type="prompt"] .ppill.on{background:var(--c,var(--acc));border-color:var(--c,var(--acc))}
 .node[data-type="prompt"] .ppill.on i{background:#fff;transform:translateX(13px)}
-.node[data-type="prompt"] textarea.ptext{width:100%;min-height:88px;resize:vertical;margin:0;box-sizing:border-box}
+.node[data-type="prompt"] textarea.ptext{width:100%;min-height:56px;resize:vertical;margin:0;box-sizing:border-box;field-sizing:content}
 .node[data-type="prompt"] .plink{display:flex;align-items:center;gap:8px;padding:6px 0 6px 14px;font-size:11px;color:var(--mute)}
 .node[data-type="prompt"] .pgrp>.pbar{border:0;background:transparent;padding:0}
 .node[data-type="prompt"] .pbar .plabel{font-size:11px;color:var(--mute);flex:0 0 auto}
@@ -898,7 +897,7 @@ const MIN_W={ref:220,prompt:240,param:280,imageParam:280,out:260,extra:300,lora:
 const MIN_H={ref:170,prompt:180,param:340,imageParam:310,out:200,extra:330,lora:160,dither:190,scratch:190};
 /* 自动高度：表单类节点不设固定 height，由内容天然撑开，杜绝滚动条；上下留白靠 .bd 对称 padding，
    不再额外补偿（否则 flex 会把多余空间全堆到底部）。容器类(ref/prompt/out/scratch)保留手动拖高。 */
-const AUTO_H={param:1,imageParam:1,extra:1,lora:1,dither:1};
+const AUTO_H={param:1,imageParam:1,extra:1,lora:1,dither:1,prompt:1};
 function autoFit(n){
   if(!n||!n.el||!AUTO_H[n.type])return;
   const el=n.el;
@@ -960,6 +959,31 @@ function minNodeH(n){
 }
 function applyResize(e){
   const r=resize,n=r.n,dx=(e.clientX-r.sx)/view.k,dy=(e.clientY-r.sy)/view.k;
+  if(n.type==='prompt'){
+    /* 提示词节点高度永远由内容（各组 textarea + 快捷栏）撑开，不写死 n.h、不加 hset，
+       既不裁切也不留空白；底/角拖柄把 Δ 双向均分给各组 textarea，下限为各自内容自然高度。 */
+    const minW=MIN_W.prompt||200;
+    let w=r.ow,x=r.ox;
+    if(r.dir==='r'||r.dir==='br')w=Math.max(minW,r.ow+dx);
+    if(r.dir==='bl'){w=Math.max(minW,r.ow-dx);x=r.ox+(r.ow-w);}
+    n.w=Math.round(w);n.x=x;
+    n.el.style.width=n.w+'px';n.el.style.left=n.x+'px';
+    const tas=[...n.el.querySelectorAll('.ptext')],k=tas.length;
+    if(k){
+      if(!r.taH){
+        r.taH=tas.map(t=>t.offsetHeight);
+        r.taMin=tas.map(t=>{const prev=t.style.height;t.style.height='';const m=Math.max(56,t.offsetHeight);t.style.height=prev;return m;});
+      }
+      const dirW=(r.dir==='r'||r.dir==='br'||r.dir==='bl');
+      const dirH=(r.dir==='b'||r.dir==='br'||r.dir==='bl');
+      if(dirW)tas.forEach(t=>{t.style.height='';});   // 宽度变化引起换行后按内容自适应，不留余白
+      if(dirH){
+        const share=dy/k;
+        tas.forEach((t,i)=>{t.style.height=Math.max(r.taMin[i],Math.round(r.taH[i]+share))+'px';});
+      }
+    }
+    autoFit(n);drawWires();return;
+  }
   let w=r.ow,h=r.oh,x=r.ox;
   const minW=MIN_W[n.type]||200,minH=minNodeH(n);
   if(r.dir==='r'||r.dir==='br')w=Math.max(minW,r.ow+dx);
@@ -970,14 +994,6 @@ function applyResize(e){
   n.el.style.width=n.w+'px';n.el.style.left=n.x+'px';
   if(changeH){
     n.h=Math.round(h);n.el.style.height=n.h+'px';n.el.classList.add('hset');
-    if(n.type==='prompt'){
-      const tas=[...n.el.querySelectorAll('.ptext')],k=tas.length;
-      if(k){
-        if(!r.taH)r.taH=tas.map(t=>t.offsetHeight);
-        const share=(h-r.oh)/k;
-        tas.forEach((t,i)=>{t.style.height=Math.max(56,Math.round(r.taH[i]+share))+'px';});
-      }
-    }
   }
   if(AUTO_H[n.type])autoFit(n);   // 宽度变了内容换行可能变高，立刻重算
   drawWires();
