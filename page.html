@@ -1013,6 +1013,8 @@ function endResize(){
   nodeSizes[n.type]=AUTO_H[n.type]?{w:n.w}:(n.h?{w:n.w,h:n.h}:{w:n.w});saveSizes();
   /* 草稿板按实例单独记尺寸：多个草稿板互不串味，刷新/切画布原样恢复 */
   if(n.type==='scratch'){const rec=scratchOf(n.uid);if(rec){rec.w=n.w;rec.h=n.h||null;saveDraftSoon();}}
+  /* 提示词节点四边拖柄改的是各组 textarea 高度，同步落盘草稿 */
+  if(n.type==='prompt')saveDraftSoon();
 }
 function resetSize(n){
   delete nodeSizes[n.type];saveSizes();
@@ -1738,8 +1740,13 @@ function insertTag(txt,grp){
   updatePromptFoot();saveDraftSoon();}
 /* 提示词多组：以 DOM 为真相源，合并启用组就是送引擎的提示词（换行拼接） */
 function promptGroupEls(){const pn=nodes.find(n=>n.type==='prompt');return pn?[...pn.el.querySelectorAll('.pgrp')]:[];}
-function promptGroupsData(){return promptGroupEls().map(g=>({t:g.querySelector('.pttl')?g.querySelector('.pttl').textContent:'提示词补充',
-  on:!g.classList.contains('off'),v:g.querySelector('.ptext')?g.querySelector('.ptext').value:''}));}
+function promptGroupsData(){return promptGroupEls().map(g=>{
+  const ta=g.querySelector('.ptext'),hs=ta?ta.style.height.trim():'';
+  const o={t:g.querySelector('.pttl')?g.querySelector('.pttl').textContent:'提示词补充',
+    on:!g.classList.contains('off'),v:ta?ta.value:''};
+  /* 用户用原生手柄压过/拉过的高度要进草稿，否则刷新后 field-sizing 会按全文重新撑开 */
+  if(/^\d+(\.\d+)?px$/.test(hs))o.h=Math.round(parseFloat(hs));
+  return o;});}
 function promptText(){return promptGroupsData().filter(g=>g.on).map(g=>g.v.trim()).filter(Boolean).join('\n');}
 function updatePromptFoot(){
   const pn=nodes.find(n=>n.type==='prompt');if(!pn)return;
@@ -1762,9 +1769,26 @@ function renderPromptGroups(list){
       '<textarea class="ptext"'+(i===0?' id="prompt"':'')+' spellcheck="false" placeholder="'+ph+'"></textarea>'+
       '<div class="pbar"><span class="plabel">快捷栏</span><div class="tagbtns"></div><button type="button" class="tbtn" data-act="clrp" style="font-size:11px;padding:4px 10px;flex:0 0 auto" title="清空本组">清空本组</button></div>';
     const ta=d.querySelector('.ptext');ta.value=(typeof g.v==='string')?g.v:'';
+    if(isFinite(g.h)&&g.h>=0)ta.style.height=Math.round(g.h)+'px';
     box.appendChild(d);
   });
+  watchPromptTextareaSizes();
   renderMedia();updatePromptFoot();
+}
+/* 原生 resize 手柄改高度不触发 input，靠 ResizeObserver 捕获并落盘，刷新后保住手动压扁的尺寸 */
+let pgResizeObs=null;
+function watchPromptTextareaSizes(){
+  if(pgResizeObs)pgResizeObs.disconnect();
+  const pn=nodes.find(n=>n.type==='prompt');if(!pn||!window.ResizeObserver)return;
+  pgResizeObs=new ResizeObserver(es=>{
+    if(restoring||resize)return;
+    for(const e of es){
+      const t=e.target,h=t.offsetHeight;
+      if(t._lastPH===undefined){t._lastPH=h;continue;}
+      if(t._lastPH!==h){t._lastPH=h;saveDraftSoon();}
+    }
+  });
+  pn.el.querySelectorAll('.ptext').forEach(t=>{t._lastPH=t.offsetHeight;pgResizeObs.observe(t);});
 }
 function bindPromptGroups(n){
   const bd=n.el.querySelector('.bd');if(!bd)return;
@@ -1968,6 +1992,7 @@ function normMode(m){
   if(m.canvas&&typeof m.canvas==='object'){
     if(m.canvas.pos&&typeof m.canvas.pos==='object'){for(const k in m.canvas.pos){const p=m.canvas.pos[k];if(p&&isFinite(p.x)&&isFinite(p.y))canvas.pos[k]={x:+p.x,y:+p.y};}}
     if(m.canvas.view&&isFinite(m.canvas.view.x)&&isFinite(m.canvas.view.y)&&isFinite(m.canvas.view.k))canvas.view={x:+m.canvas.view.x,y:+m.canvas.view.y,k:Math.min(ZOOM_MAX,Math.max(ZOOM_MIN,+m.canvas.view.k))};
+    if(isFinite(m.canvas.promptW)&&m.canvas.promptW>0)canvas.promptW=Math.round(+m.canvas.promptW);
   }
   // 草稿板 = 无端口提示词节点：新格式 [{uid,text,x,y}]；兼容旧版（字符串数组 / {notes:[]} → 拼成一段文本）
   let notes=[];
@@ -1987,8 +2012,10 @@ function normMode(m){
   }
   const hidden={};if(m.hidden&&typeof m.hidden==='object'){for(const k in m.hidden)if(m.hidden[k])hidden[k]=1;}
   const bypass=Array.isArray(m.bypass)?m.bypass.filter(x=>typeof x==='string'):[];
-  const pgroups=Array.isArray(m.pgroups)?m.pgroups.filter(x=>x&&typeof x==='object').slice(0,20).map(x=>({
-    t:typeof x.t==='string'?x.t.slice(0,40):'提示词补充',on:x.on!==false,v:typeof x.v==='string'?x.v.slice(0,16000):''})):null;
+  const pgroups=Array.isArray(m.pgroups)?m.pgroups.filter(x=>x&&typeof x==='object').slice(0,20).map(x=>{
+    const o={t:typeof x.t==='string'?x.t.slice(0,40):'提示词补充',on:x.on!==false,v:typeof x.v==='string'?x.v.slice(0,16000):''};
+    if(x.h!==undefined&&x.h!==null&&isFinite(+x.h)&&+x.h>=0)o.h=Math.min(4000,Math.round(+x.h));
+    return o;}):null;
   return {prompt:typeof m.prompt==='string'?m.prompt:'',pgroups,media,param,extra,loras,canvas,notes,hidden,bypass};
 }
 function collectMode(){
@@ -2015,9 +2042,12 @@ function collectMode(){
     const pv=p?pathValue(p).trim():'';   // 草稿要存 data-full 全路径，不能只存显示态文件名
     if(pv)loras.push({path:pv,strength:(s&&s.value.trim())||'1.0'});
   });
+  const pn=nodes.find(n=>n.type==='prompt');
+  const canvas={pos:JSON.parse(JSON.stringify(savedPos)),view:savedView?{x:savedView.x,y:savedView.y,k:savedView.k}:null};
+  if(pn)canvas.promptW=Math.round(pn.w||pn.el.offsetWidth);
   return {prompt:promptText(),pgroups:promptGroupsData(),
     media:S.media.map(m=>({path:m.path,name:m.name,kind:m.kind,url:m.url,size:m.size,w:m.w,h:m.h,ar:m.ar,thumb:m.thumb})),param,extra,loras,
-    canvas:{pos:JSON.parse(JSON.stringify(savedPos)),view:savedView?{x:savedView.x,y:savedView.y,k:savedView.k}:null},
+    canvas,
     notes:nodes.filter(n=>n.type==='scratch').map(n=>{
       const ta=n.el.querySelector('.draftText'),r=scratchOf(n.uid);
       const recOut={uid:n.uid,text:ta?ta.value:((r&&r.text)||''),x:Math.round(n.x),y:Math.round(n.y)};
@@ -2052,6 +2082,10 @@ function applyMode(m,preset){
   renderLoras(m&&m.loras?m.loras:[]);
   if(m){
     renderPromptGroups(Array.isArray(m.pgroups)&&m.pgroups.length?m.pgroups:(typeof m.prompt==='string'?[{t:'主提示词',on:true,v:m.prompt}]:null));
+    if(m.canvas&&m.canvas.promptW){
+      const pn=nodes.find(n=>n.type==='prompt');
+      if(pn){pn.w=Math.round(m.canvas.promptW);pn.el.style.width=pn.w+'px';}
+    }
     const par=paramNode();
     if(par&&m.param&&typeof m.param==='object'){
       ['size','sizeMode','sizeW','sizeH','frames','seed','seedAfter','audio','refsize','vram','repeat'].forEach(k=>{
