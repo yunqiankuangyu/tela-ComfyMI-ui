@@ -659,22 +659,20 @@ def parse_phase(lines, status, elapsed, est):
                 detail = "文本权重映射"
             else:
                 detail = "文本编码器介入"
-        elif low.startswith(("dit_stream ", "sample ", "step ")):
+        elif low.startswith(("dit_stream ", "sample ", "step ")) or (low.startswith("render · ") and "still at" in low):
             saw_dit = True
             idx = max(idx, 2)
             detail = "扩散采样中"
         elif low.startswith(("decode ", "image_vae loaded", "video_vae loaded", "audio_vae loaded")):
+            # 这是 VAE 权重装载声明，不是解码执行；不能据此跳到 VAE 解码阶段
+            idx = max(idx, 0)
+            if idx < 2:
+                detail = "VAE 就绪"
+        elif low.startswith("stages "):
             saw_decode = True
             idx = max(idx, 3)
-            if "image_vae" in low:
-                detail = "图像 VAE 解码"
-            elif "video_vae" in low:
-                detail = "视频 VAE 解码"
-            elif "audio_vae" in low:
-                detail = "音频 VAE 解码"
-            else:
-                detail = "VAE 解码中"
-        elif low.startswith(("clip i=", "stages ", "render · ", "成片已生成")):
+            detail = "解码与输出"
+        elif low.startswith(("clip i=", "成片已生成")):
             saw_out = True
             idx = max(idx, 4)
             detail = "成片输出中"
@@ -684,8 +682,7 @@ def parse_phase(lines, status, elapsed, est):
         idx, detail = 2, "扩散采样中"
     elif saw_decode and not saw_out:
         idx = min(idx, 3)
-        if detail not in ("图像 VAE 解码", "视频 VAE 解码", "音频 VAE 解码", "VAE 解码中"):
-            detail = "VAE 解码中"
+        detail = "解码与输出"
     boot = idx < 0
     if boot:
         idx, detail = 0, "启动引擎"
