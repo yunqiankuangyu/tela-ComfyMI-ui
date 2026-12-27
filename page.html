@@ -19,8 +19,8 @@
 .node .dthKinds .rnd{background-image:radial-gradient(circle,var(--dkdot) 1px,transparent 1.2px),radial-gradient(circle,var(--dkdot) 1px,transparent 1.2px),radial-gradient(circle,var(--dkdot) 1px,transparent 1.2px);background-size:11px 11px,13px 13px,17px 17px;background-position:2px 3px,8px 9px,5px 14px}
 .node .dthKinds .ord{background-image:radial-gradient(circle,var(--dkdot) 1px,transparent 1.2px);background-size:6px 6px}
 .node.bypassed .dth{opacity:.45;pointer-events:none}
-.node .ckptrow .pdot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--field-bd);margin:0 5px 0 4px;transition:background .15s}
-.node .ckptrow.has .pdot{background:var(--acc)}
+
+
 .node .ckptrow .pclr{flex:none;display:none;border:0;background:none;color:var(--mute);font-size:14px;line-height:1;padding:0 5px;cursor:pointer}
 .node .ckptrow.has .pclr{display:inline-block}
 .node .ckptrow .pclr:hover{color:var(--bd,#f04438)}
@@ -1356,8 +1356,7 @@ function bindPathInput(inp){
   if(!inp||inp._pv)return;inp._pv=true;
   setPathValue(inp,inp.getAttribute('data-full')!==null?inp.getAttribute('data-full'):inp.value);
   const row=inp.closest('.ckptrow');
-  if(row&&!row.closest('.lora-row')&&!row.querySelector('.pdot')){
-    const dot=document.createElement('i');dot.className='pdot';row.insertBefore(dot,row.firstChild);
+  if(row&&!row.closest('.lora-row')&&!row.querySelector('.pclr')){
     const clr=document.createElement('button');clr.type='button';clr.className='pclr';clr.textContent='×';clr.title='恢复默认';
     clr.onclick=e=>{e.stopPropagation();setPathValue(inp,'');inp.dispatchEvent(new Event('input',{bubbles:true}));saveDraftSoon();};
     row.appendChild(clr);
@@ -2053,7 +2052,7 @@ function renderTime(){
   const live=(j.status==='running'||j.status==='loading');
   const el=(j.elapsed||0)+(live?Math.max(0,(Date.now()-j.at)/1000):0);
   const ph=j.phase||null;
-  const pct=ph?Math.min(100,ph.pct||0):(j.status==='done'?100:(j.est&&el?Math.min(95,Math.round(el*100/j.est[0])):0));
+  const pct=ph?Math.min(100,ph.pct||0):(j.status==='done'?100:(j.est&&el?Math.min(15,Math.round(el*100/j.est[0])):0));
   setW($('pBar'),pct);
   /* 只显示中文状态；即使后端尚未重启返回英文日志，也在前端归一，仅保留模型名/文件名 */
   let det='';

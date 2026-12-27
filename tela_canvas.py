@@ -674,14 +674,18 @@ def parse_phase(lines, status, elapsed, est):
         elif low.startswith(("clip i=", "stages ", "render · ", "[tela:perf]", "成片已生成")):
             idx = max(idx, 4)
             detail = "成片输出中"
-    if idx < 0:
+    boot = idx < 0
+    if boot:
         idx, detail = 0, "启动引擎"
-    pct = (8, 22, 40, 88, 98)[idx] if idx < 4 else 98
+    # 阶段刻度：启动 3 / 加载 15 / 编码 28 / 采样 35→75 / 解码 84 / 后处理 93 / 完成 100
+    pct = (15, 28, 35, 84, 93)[idx]
+    if boot:
+        pct = 3
     if idx == 2:
-        # DiT 采样占整段任务大头：用历史估算时长推动进度条缓慢前进，封顶 85%
+        # DiT 采样占整段任务大头：用历史估算时长推动进度条从 35% 线性涨到 75%
         total = (est[0] if isinstance(est, (list, tuple)) and est else None) or 0
         if total > 0:
-            pct = 40 + int(min(1.0, max(0.0, (elapsed or 0) / total)) * 45)
+            pct = 35 + int(min(1.0, max(0.0, (elapsed or 0) / total)) * 40)
     return {"idx": idx, "name": PHASE_NAMES[idx], "detail": detail, "pct": pct}
 
 def estimate_seconds(frames, mp):
