@@ -2052,7 +2052,7 @@ function renderTime(){
   const live=(j.status==='running'||j.status==='loading');
   const el=(j.elapsed||0)+(live?Math.max(0,(Date.now()-j.at)/1000):0);
   const ph=j.phase||null;
-  const pct=ph?Math.min(100,ph.pct||0):(j.status==='done'?100:(j.est&&el?Math.min(15,Math.round(el*100/j.est[0])):0));
+  const pct=ph?Math.min(100,ph.pct||0):(j.status==='done'?100:(j.est&&el?Math.min(12,Math.round(el*100/j.est[0])):0));
   setW($('pBar'),pct);
   /* 只显示中文状态；即使后端尚未重启返回英文日志，也在前端归一，仅保留模型名/文件名 */
   let det='';
