@@ -677,15 +677,15 @@ def parse_phase(lines, status, elapsed, est):
     boot = idx < 0
     if boot:
         idx, detail = 0, "启动引擎"
-    # 阶段均分：启动 0 / 加载 20 / 编码 40 / 采样 60→80 / 解码 80 / 后处理 100
-    pct = (20, 40, 60, 80, 100)[idx]
+    # 阶段均分：启动 0 / 加载 17 / 编码 33 / 采样 50→67 / 解码 67 / 后处理 83 / 完成·失败 100
+    pct = (17, 33, 50, 67, 83)[idx]
     if boot:
         pct = 0
     if idx == 2:
-        # 采样占本阶段自己的 20%：按历史估算时长线性推进 60%→80%
+        # 采样占本阶段自己的 17%：按历史估算时长线性推进 50%→67%
         total = (est[0] if isinstance(est, (list, tuple)) and est else None) or 0
         if total > 0:
-            pct = 60 + int(min(1.0, max(0.0, (elapsed or 0) / total)) * 20)
+            pct = 50 + int(min(1.0, max(0.0, (elapsed or 0) / total)) * 17)
     return {"idx": idx, "name": PHASE_NAMES[idx], "detail": detail, "pct": pct}
 
 def estimate_seconds(frames, mp):
