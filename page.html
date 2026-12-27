@@ -558,12 +558,31 @@ async function refSizeValue(m,v){
 }
 function snap32(v){const n=parseInt(v,10);return Math.max(32,Math.round((isFinite(n)?n:32)/32)*32);}
 function parseSize(v){const m=String(v||'').match(/^(\d+)\s*[xX×]\s*(\d+)$/);return m?[+m[1],+m[2]]:null;}
+/* 单一基准尺寸表（竖/方基准）；朝向切换时整套选项与选中值一起 W×H 互换 */
+const SIZE_BASE=[[576,1024],[736,1312],[768,1024],[768,1344],[864,1536],[896,1152],[960,1280],
+  [1024,1536],[1088,1920],[1440,2560],[2560,3840],[768,768],[1024,1024],[1280,1280]];
+function sizeOrient(par){const b=par&&par.el.querySelector('.size-custom');return !!(b&&b.dataset.flip==='1');}
+function sizeOptValues(land){return SIZE_BASE.map(([a,b])=>(land?b:a)+'x'+(land?a:b));}
+function renderSizeOptions(sel,land){
+  if(!sel)return;
+  const html=SIZE_BASE.map(([a,b])=>{const w=land?b:a,h=land?a:b;return '<option value="'+w+'x'+h+'">'+w+'×'+h+'</option>';}).join('');
+  if(sel._sizeOptHtml!==html){sel.innerHTML=html;sel._sizeOptHtml=html;}
+}
+function applySizeOrient(par,land){
+  const sel=par&&par.el.querySelector('#size'),box=par&&par.el.querySelector('.size-custom');if(!sel||!box)return;
+  const prev=sizeOrient(par),cur=sel.value,p=parseSize(cur);
+  box.dataset.flip=land?'1':'';
+  renderSizeOptions(sel,land);
+  const opts=sizeOptValues(land);
+  if(prev!==land&&p){const sw=p[1]+'x'+p[0];if(opts.includes(sw))sel.value=sw;}
+  else if(opts.includes(cur))sel.value=cur;
+  if(sel._selBtn)syncSelBtn(sel);
+}
 function sizeHintText(w,h){
   const wv=(w?w.value:'').trim(),hv=(h?h.value:'').trim();
   if(!wv||!hv)return '宽高留空则不指定尺寸，按引擎默认';
   return '将采用近似值 '+snap32(wv)+'×'+snap32(hv)+'（自动就近到 32 的倍数）';
 }
-function sizeFlip(par){const box=par&&par.el.querySelector('.size-custom');return !!(box&&box.dataset.flip==='1');}
 function sizeValue(par){
   const sel=par&&par.el.querySelector('#size'),mode=par&&par.el.querySelector('#sizeMode');if(!sel)return '';
   if(mode&&mode.value==='custom'){
@@ -572,8 +591,7 @@ function sizeValue(par){
     if(!wv||!hv)return 'auto';
     return snap32(wv)+'x'+snap32(hv);
   }
-  const p=parseSize(sel.value);
-  return p&&sizeFlip(par)?(p[1]+'x'+p[0]):sel.value;
+  return sel.value;
 }
 function syncSizeModeUI(sel,box,custom){
   if(box)box.classList.toggle('custom',!!custom);
@@ -582,24 +600,28 @@ function syncSizeModeUI(sel,box,custom){
   if(swp){
     const flip=box.dataset.flip==='1',p=parseSize(sel?sel.value:'');
     swp.classList.toggle('on',!!flip&&!custom);
-    const land=p?((flip?p[1]:p[0])>(flip?p[0]:p[1])):false;
-    swp.title=custom?'交换宽高':('切换横竖 · 当前'+(p?(land?'横':'竖'):'竖'));
+    const land=p?(p[0]>p[1]):flip;
+    swp.title=custom?'交换宽高':('切换分辨率方向 · 当前'+(land?'横':'竖'));
   }
   if(sel&&sel._selBtn)syncSelBtn(sel);
 }
 function applySizeToUI(par,val,wRaw,hRaw,modeVal){
   const sel=par&&par.el.querySelector('#size'),mode=par&&par.el.querySelector('#sizeMode');if(!sel)return;
   const box=par.el.querySelector('.size-custom'),w=box&&box.querySelector('#sizeW'),h=box&&box.querySelector('#sizeH'),hint=par.el.querySelector('.size-hint');
-  const parsed=parseSize(val),opts=[...sel.options].map(o=>String(o.value));
-  let match=opts.includes(String(val))?String(val):'',flip=false;
-  if(!match&&parsed){const rev=parsed[1]+'x'+parsed[0];if(opts.includes(rev)){match=rev;flip=true;}}
+  const parsed=parseSize(val),curLand=sizeOrient(par);
+  let land=curLand;
+  if(parsed&&String(val)!=='custom'){
+    const inCur=sizeOptValues(curLand).includes(String(val));
+    if(!inCur&&sizeOptValues(!curLand).includes(String(val)))land=!curLand;
+  }
+  applySizeOrient(par,land);
+  const hasPreset=!!(val&&sizeOptValues(land).includes(String(val)));
   const explicitCustom=(wRaw!==undefined&&wRaw!==null)||(hRaw!==undefined&&hRaw!==null)||modeVal==='custom'||val==='custom';
-  const customMode=explicitCustom||(!match&&!!parsed);
+  const customMode=explicitCustom||(!hasPreset&&!!parsed);
   if(wRaw===undefined||wRaw===null)wRaw=parsed?parsed[0]:(w?w.value:'');
   if(hRaw===undefined||hRaw===null)hRaw=parsed?parsed[1]:(h?h.value:'');
   if(w)w.value=String(wRaw);if(h)h.value=String(hRaw);
-  if(!customMode&&match){box.dataset.flip=flip?'1':'';sel.value=match;}
-  else box.dataset.flip='';
+  if(!customMode&&hasPreset)sel.value=String(val);
   if(mode)mode.value=customMode?'custom':'preset';
   syncSizeModeUI(sel,box,customMode);
   if(hint){hint.style.display=customMode?'block':'none';hint.textContent=customMode?sizeHintText(w,h):'';}
@@ -607,6 +629,7 @@ function applySizeToUI(par,val,wRaw,hRaw,modeVal){
 function bindSizeUI(n){
   const sel=n.el.querySelector('#size'),mode=n.el.querySelector('#sizeMode'),box=n.el.querySelector('.size-custom');if(!sel||!mode||!box)return;
   const w=box.querySelector('#sizeW'),h=box.querySelector('#sizeH'),hint=n.el.querySelector('.size-hint');
+  renderSizeOptions(sel,sizeOrient(n));
   const refresh=()=>{
     const custom=(mode.value==='custom');
     syncSizeModeUI(sel,box,custom);
@@ -617,7 +640,7 @@ function bindSizeUI(n){
     e.stopPropagation();
     if(mode.value==='custom'){
       const a=(w?w.value:'');if(w)w.value=(h?h.value:'');if(h)h.value=a;
-    }else box.dataset.flip=box.dataset.flip==='1'?'':'1';
+    }else applySizeOrient(n,!sizeOrient(n));
     refresh();autoFit(n);drawWires();saveDraftSoon();
   };
   mode.addEventListener('change',()=>{refresh();autoFit(n);drawWires();});
@@ -1740,10 +1763,9 @@ function syncSelBtn(sel){
   if(sel.id==='size'){
     const box=sel.closest('.size-custom');
     btn.style.display=(box&&box.classList.contains('custom'))?'none':'';
-    const p=parseSize(sel.value),flip=box&&box.dataset.flip==='1';
+    const p=parseSize(sel.value);
     if(p){
-      const w=flip?p[1]:p[0],h=flip?p[0]:p[1];
-      btn.querySelector('.stxt').textContent=w+'×'+h;
+      btn.querySelector('.stxt').textContent=p[0]+'×'+p[1];
       return;
     }
   }
