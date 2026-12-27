@@ -629,6 +629,7 @@ def parse_phase(lines, status, elapsed, est):
     if status == "error":
         return {"idx": -1, "name": "失败", "detail": "见日志", "pct": 100}
     idx, detail = -1, ""
+    saw_dit = saw_decode = saw_out = False
     MODEL_CN = {"checkpoint": "主权重", "text_encoder": "文本编码器", "video_vae_decode": "视频 VAE",
                 "image_vae": "图像 VAE", "audio_vae": "音频 VAE", "lora": "LoRA"}
     for raw in (lines or []):
@@ -659,9 +660,11 @@ def parse_phase(lines, status, elapsed, est):
             else:
                 detail = "文本编码器介入"
         elif low.startswith(("dit_stream ", "sample ", "step ")):
+            saw_dit = True
             idx = max(idx, 2)
             detail = "扩散采样中"
         elif low.startswith(("decode ", "image_vae loaded", "video_vae loaded", "audio_vae loaded")):
+            saw_decode = True
             idx = max(idx, 3)
             if "image_vae" in low:
                 detail = "图像 VAE 解码"
@@ -671,9 +674,18 @@ def parse_phase(lines, status, elapsed, est):
                 detail = "音频 VAE 解码"
             else:
                 detail = "VAE 解码中"
-        elif low.startswith(("clip i=", "stages ", "render · ", "[tela:perf]", "成片已生成")):
+        elif low.startswith(("clip i=", "stages ", "render · ", "成片已生成")):
+            saw_out = True
             idx = max(idx, 4)
             detail = "成片输出中"
+    # [tela:perf] 等诊断行可在任意阶段出现，绝不作为阶段推进证据；
+    # 用真实阶段证据给 idx 设上限，避免刚进入采样就跳去后处理并卡住
+    if saw_dit and not (saw_decode or saw_out):
+        idx, detail = 2, "扩散采样中"
+    elif saw_decode and not saw_out:
+        idx = min(idx, 3)
+        if detail not in ("图像 VAE 解码", "视频 VAE 解码", "音频 VAE 解码", "VAE 解码中"):
+            detail = "VAE 解码中"
     boot = idx < 0
     if boot:
         idx, detail = 0, "启动引擎"
