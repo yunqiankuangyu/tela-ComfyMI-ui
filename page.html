@@ -1743,7 +1743,7 @@ function syncSelBtn(sel){
     const p=parseSize(sel.value),flip=box&&box.dataset.flip==='1';
     if(p){
       const w=flip?p[1]:p[0],h=flip?p[0]:p[1];
-      btn.querySelector('.stxt').textContent=w+'×'+h+' '+(w===h?'方':(w<h?'竖':'横'));
+      btn.querySelector('.stxt').textContent=w+'×'+h;
       return;
     }
   }
