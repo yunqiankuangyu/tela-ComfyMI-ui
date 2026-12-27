@@ -619,13 +619,13 @@ def history_stats():
     return recs
 
 
-PHASE_NAMES = ("加载模型", "编码", "正在生成", "VAE 解码", "完成")
+PHASE_NAMES = ("加载模型", "编码", "正在生成", "VAE 解码", "后处理")
 
 def parse_phase(lines, status, elapsed, est):
     """从 tela 日志解析阶段：加载模型 → 编码 → 正在生成 → VAE 解码 → 完成。
     返回 {idx, name, detail, pct}；没有逐 step 日志，DiT 阶段按历史时长估算推进进度条。"""
     if status == "done":
-        return {"idx": 4, "name": PHASE_NAMES[4], "detail": "成片已就绪", "pct": 100}
+        return {"idx": 4, "name": "完成", "detail": "成片已就绪", "pct": 100}
     if status == "error":
         return {"idx": -1, "name": "失败", "detail": "见日志", "pct": 100}
     idx, detail = -1, ""
@@ -1330,10 +1330,13 @@ def run_job(cmd, jid, outp):
             pass
         code = p.wait()
         with LOCK:
-            JOB.update(status="done" if code == 0 else "error", code=code, ended=time.time())
+            JOB.update(code=code, ended=time.time())
             JOB.pop("pid", None)
         logline("[%s] 进程结束，返回码 %s" % (ts(), code))
-        index_update(jid, status=("done" if code == 0 else "error"), ended=time.time(), code=code)
+        if code != 0:
+            with LOCK:
+                JOB["status"] = "error"
+            index_update(jid, status="error", ended=time.time(), code=code)
         if os.path.exists(outp):
             # 图生图抖动后处理：仅 PNG + 有 dither 参数时原地施加，视频/无开关不受影响
             if outp.lower().endswith(".png"):
@@ -1347,6 +1350,8 @@ def run_job(cmd, jid, outp):
             with LOCK:
                 JOB["media"] = [{"url": "/out/" + urllib.parse.quote(os.path.basename(outp)),
                                  "name": os.path.basename(outp), "size": sz}]
+                JOB["status"] = "done"
+            index_update(jid, status="done", ended=time.time(), code=code)
             logline("[%s] 成片已生成: %s (%.1f MB)" % (ts(), outp, sz / 1048576.0))
             if JOB.get("upscale") and not outp.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
                 up = os.path.splitext(outp)[0] + "_2x.mp4"
@@ -1384,6 +1389,10 @@ def run_job(cmd, jid, outp):
                     logline("[%s] 四视图拼图失败" % ts(), to_file=False)
         else:
             logline("[%s] 未找到输出文件，见上方报错" % ts())
+            if code == 0:
+                with LOCK:
+                    JOB["status"] = "done"
+                index_update(jid, status="done", ended=time.time(), code=code)
 
     threading.Thread(target=tail, daemon=True).start()
 
