@@ -594,10 +594,10 @@ def history_stats():
         return _HIST_CACHE["v"]
     recs = []
     try:
-        for fn in os.listdir(BASE):
+        for fn in os.listdir(JOBS_DIR):
             if not fn.lower().endswith(".log"):
                 continue
-            fp = os.path.join(BASE, fn)
+            fp = os.path.join(JOBS_DIR, fn)
             if not os.path.isfile(fp):
                 continue
             try:
@@ -605,11 +605,11 @@ def history_stats():
                     txt = f.read()
             except Exception:
                 continue
-            for m in re.finditer(r"([\d.]+)\s*s at ([\d.]+) MP[^\n]*?·\s*([\d.]+)\s*s", txt):
-                dur = float(m.group(1))
+            for m in re.finditer(r"(?:([\d.]+)\s*s\s*)?at\s*([\d.]+)\s*MP[^\n]*?·\s*([\d.]+)\s*s", txt):
+                dur = float(m.group(1)) if m.group(1) else 0.0
                 mp = float(m.group(2))
                 sec = float(m.group(3))
-                if 5 < sec < 3000 and 0.05 < mp < 3:
+                if 5 < sec < 3000 and 0.05 < mp < 30:
                     recs.append({"frames": max(1, round(dur * 24)), "mp": mp, "sec": sec})
     except Exception:
         pass
@@ -677,15 +677,15 @@ def parse_phase(lines, status, elapsed, est):
     boot = idx < 0
     if boot:
         idx, detail = 0, "启动引擎"
-    # 阶段刻度：启动 3 / 加载 12 / 编码 24 / 采样 35→75 / 解码 82 / 后处理 88 / 完成·失败 100
-    pct = (12, 24, 35, 82, 88)[idx]
+    # 阶段均分：启动 0 / 加载 20 / 编码 40 / 采样 60→80 / 解码 80 / 后处理 100
+    pct = (20, 40, 60, 80, 100)[idx]
     if boot:
-        pct = 3
+        pct = 0
     if idx == 2:
-        # DiT 采样占整段任务大头：用历史估算时长推动进度条从 35% 线性涨到 75%
+        # 采样占本阶段自己的 20%：按历史估算时长线性推进 60%→80%
         total = (est[0] if isinstance(est, (list, tuple)) and est else None) or 0
         if total > 0:
-            pct = 35 + int(min(1.0, max(0.0, (elapsed or 0) / total)) * 40)
+            pct = 60 + int(min(1.0, max(0.0, (elapsed or 0) / total)) * 20)
     return {"idx": idx, "name": PHASE_NAMES[idx], "detail": detail, "pct": pct}
 
 def estimate_seconds(frames, mp):
