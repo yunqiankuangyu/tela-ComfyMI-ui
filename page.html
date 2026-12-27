@@ -38,6 +38,41 @@
 .node .fld .reparrows button[data-d="-1"] i{border-top:7px solid var(--mute)}
 .node .fld .reparrows button:hover[data-d="1"] i{border-bottom-color:var(--acc)}
 .node .fld .reparrows button:hover[data-d="-1"] i{border-top-color:var(--acc)}
+/* 全屏输入：暖橙纸面，仅用控件与状态表达，不写说明文字 */
+.node .hd .fsbtn{flex:none;border:0;background:none;color:var(--mute);font-size:15px;line-height:1;width:19px;height:19px;padding:0;border-radius:6px;cursor:pointer;transition:color .15s,background .15s}
+.node .hd .fsbtn:hover{color:var(--acc);background:var(--acc-soft)}
+.node[data-type="prompt"] .pgrp{cursor:text}
+.node[data-type="prompt"] .pgrp.sel{box-shadow:inset 2px 0 0 var(--f,var(--acc))}
+#fsInput{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;background:var(--e);color:var(--ink)}
+#fsInput.open{display:flex}
+#fsInput .fsi-head{flex:0 0 56px;display:flex;align-items:center;gap:8px;padding:0 22px;border-bottom:1px solid var(--line);background:var(--bq)}
+#fsInput .fsi-tabs{flex:1;display:flex;align-items:center;gap:8px;min-width:0;overflow:auto;scrollbar-width:none}
+#fsInput .fsi-tabs::-webkit-scrollbar{display:none}
+#fsInput .fsi-tab{flex:none;border:1px solid var(--line);background:var(--field);color:var(--ink2);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
+#fsInput .fsi-tab.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#fsInput .fsi-tab.off{opacity:.55}
+#fsInput .fsi-tools{flex:none;display:flex;align-items:center;gap:8px}
+#fsInput .fsi-font{display:flex;align-items:center;gap:8px;padding:0 8px}
+#fsInput .fsi-font span{font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer;user-select:none}
+#fsInput .fsi-font input[type=range]{width:110px}
+#fsInput .fsi-ico{width:34px;height:34px;border:0;background:none;color:var(--ink2);border-radius:8px;font-size:18px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#fsInput .fsi-ico:hover{background:var(--acc-soft);color:var(--acc)}
+#fsInput .fsi-main{flex:1;min-height:0;display:flex;justify-content:center;padding:22px}
+#fsInput .fsi-paper{width:100%;max-width:1080px;display:flex;background:var(--bq);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 36px rgba(90,55,25,.10);overflow:hidden}
+#fsInput .fsi-ta{flex:1;width:100%;border:0;outline:0;resize:none;background:none;color:var(--ink);font:inherit;font-size:var(--fsi-fs,22px);line-height:1.8;padding:26px 32px;caret-color:var(--acc)}
+#fsInput .fsi-ta::placeholder{color:var(--mute)}
+#fsInput .fsi-foot{flex:0 0 48px;display:flex;align-items:center;gap:8px;padding:0 22px;border-top:1px solid var(--line);background:var(--bq)}
+#fsInput .fsi-tags{flex:1;display:flex;align-items:center;gap:8px;min-width:0;overflow:auto;scrollbar-width:none}
+#fsInput .fsi-tags::-webkit-scrollbar{display:none}
+#fsInput .fsi-tag{flex:none;border:1px solid var(--field-bd);background:var(--field);color:var(--ink2);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
+#fsInput .fsi-tag:hover{border-color:var(--acc);color:var(--acc)}
+#fsInput .fsi-acts{flex:none;display:flex;align-items:center;gap:8px}
+#fsInput .fsi-pill{width:30px;height:16px;padding:2px;border:1px solid var(--field-bd);border-radius:99px;background:var(--field-bd);cursor:pointer;display:inline-flex;align-items:center}
+#fsInput .fsi-pill i{width:10px;height:10px;border-radius:50%;background:var(--mute);transition:transform .15s}
+#fsInput .fsi-pill.on{background:var(--acc);border-color:var(--acc)}
+#fsInput .fsi-pill.on i{background:#fff;transform:translateX(14px)}
+#fsInput .fsi-count{font-size:12px;color:var(--mute);min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+html[data-theme="dark"] #fsInput .fsi-paper{background:#1c1b1f;border-color:#54505a;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 </style>
 <script>try{if(localStorage.getItem('telaUI.theme.v1')==='dark')document.documentElement.dataset.theme='dark';const _fs=+localStorage.getItem('telaUI.fontSize.v1');if(_fs>=8&&_fs<=28)document.documentElement.style.setProperty('--tafs',_fs+'px');}catch(e){}</script>
 </head>
@@ -128,6 +163,26 @@
       <div class="gbar"><span id="galTitle">成片</span><span id="galMeta"></span><div class="rndbar on" id="galRounds"></div><button class="tbtn" id="galClose">收起 ▴</button></div>
       <div id="galView"><div class="gempty">从左侧选择一个成片</div></div>
     </section>
+  </div>
+</div>
+
+<div id="fsInput">
+  <div class="fsi-head">
+    <div class="fsi-tabs" id="fsiTabs"></div>
+    <div class="fsi-tools">
+      <div class="fsi-font fsctl"><span data-act="fsiFont" data-d="-1">A-</span><input id="fsiRange" type="range" min="16" max="30" step="1" value="22" aria-label="全屏输入字号"><span data-act="fsiFont" data-d="1">A+</span></div>
+      <button type="button" class="fsi-ico" id="fsiClose" title="关闭 (Esc)">✕</button>
+    </div>
+  </div>
+  <div class="fsi-main"><div class="fsi-paper"><textarea id="fsiTa" class="fsi-ta" spellcheck="false" placeholder="描述画面…"></textarea></div></div>
+  <div class="fsi-foot">
+    <div class="fsi-tags" id="fsiTags"></div>
+    <div class="fsi-acts">
+      <span class="fsi-pill" id="fsiPill" data-act="fsiToggle" title="启用 / 关闭这一组"><i></i></span>
+      <button type="button" class="fsi-ico" data-act="fsiCopy" title="复制">⧉</button>
+      <button type="button" class="fsi-ico" data-act="fsiClear" title="清空">⌫</button>
+      <span class="fsi-count" id="fsiCount"></span>
+    </div>
   </div>
 </div>
 
@@ -599,7 +654,7 @@ function addNode(type,x,y,uid){
   const el=document.createElement('div');el.className='node';el.dataset.type=type;
   el.style.left=x+'px';el.style.top=y+'px';el.style.width=w+'px';el.style.borderTop='2px solid '+d.color;
   if(h){el.style.height=h+'px';el.classList.add('hset');}
-  let html='<div class="hd"><span class="ic" style="background:'+d.color+'"></span><span class="ttl">'+d.title+'</span><span class="num">#'+id+'</span>'+(type==='prompt'?'<span class="pcnt"></span>':'')+'<button type="button" class="nbyp" title="启用 / 忽略该节点参数（关闭时直接借过）"><span class="knob"></span></button><button type="button" class="ndel" title="删除这个节点">×</button></div><div class="bd">'+d.build({id})+'</div>';
+  let html='<div class="hd"><span class="ic" style="background:'+d.color+'"></span><span class="ttl">'+d.title+'</span><span class="num">#'+id+'</span>'+(type==='prompt'?'<span class="pcnt"></span>':'')+(type==='prompt'||type==='scratch'?'<button type="button" class="fsbtn" data-act="'+(type==='prompt'?'fsOpen':'fsOpenScratch')+'" title="全屏输入">⤢</button>':'')+'<button type="button" class="nbyp" title="启用 / 忽略该节点参数（关闭时直接借过）"><span class="knob"></span></button><button type="button" class="ndel" title="删除这个节点">×</button></div><div class="bd">'+d.build({id})+'</div>';
   const skipIn=(type==='prompt'&&curPreset()==='plain');   // 文生图无素材输入，不渲染 media 端口
   d.in.forEach((p,i)=>{if(skipIn)return;html+='<div class="port in" data-port="in" data-name="'+p+'" style="top:'+(38+i*18)+'px"></div>';});
   d.out.forEach((p,i)=>html+='<div class="port out" data-port="out" data-name="'+p+'" style="top:'+(38+i*18)+'px"></div>');
@@ -646,6 +701,8 @@ function addNode(type,x,y,uid){
   });
   el.querySelectorAll('[data-act]').forEach(b=>b.onclick=e=>{const a=b.dataset.act;
     if(a==='pick')pickMedia();if(a==='addLora')addLoraRow();
+    if(a==='fsOpen'){e.stopPropagation();openFsInput('prompt',n);}
+    if(a==='fsOpenScratch'){e.stopPropagation();openFsInput('scratch',n);}
     if(a==='pickCkpt'){e.stopPropagation();const inp=n.el.querySelector('#ckpt');if(inp)pickCkptFile(inp);}
     if(a==='pickFile'){e.stopPropagation();const inp=n.el.querySelector('#'+b.dataset.target);if(inp)pickCkptFile(inp);}
     if(a==='histCkpt'){e.stopPropagation();const kind=b.dataset.target||'ckpt';const box=n.el.querySelector('.ckpt-hist[data-kind="'+kind+'"]');if(box){const willOpen=!box.classList.contains('on');if(willOpen)closeAllDrops(box);renderCkptHist(n,kind);if(willOpen)placeDrop(box,b);box.classList.toggle('on',willOpen);}}
@@ -1245,7 +1302,7 @@ function renderPromptGroups(list){
     box.appendChild(d);
   });
   watchPromptTextareaSizes();
-  renderMedia();updatePromptFoot();
+  renderMedia();updatePromptFoot();setActivePg(ACTIVE_PG);
 }
 /* 原生 resize 手柄改高度不触发 input，靠 ResizeObserver 捕获并落盘，刷新后保住手动压扁的尺寸 */
 let pgResizeObs=null;
@@ -1265,7 +1322,9 @@ function watchPromptTextareaSizes(){
 function bindPromptGroups(n){
   const bd=n.el.querySelector('.bd');if(!bd)return;
   bd.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('ptext')){updatePromptFoot();saveDraftSoon();}});
+  bd.addEventListener('focusin',e=>{const g=e.target.closest&&e.target.closest('.pgrp');if(g)setActivePg(promptGroupEls().indexOf(g));});
   bd.addEventListener('click',e=>{
+    const fg=e.target.closest&&e.target.closest('.pgrp');if(fg)setActivePg(promptGroupEls().indexOf(fg));
     const b=e.target.closest('[data-act]');if(!b)return;
     const a=b.dataset.act;if(a==='ptext'||b.tagName==='TEXTAREA')return;
     const g=b.closest('.pgrp'),arr=promptGroupsData(),gi=g?promptGroupEls().indexOf(g):-1;
@@ -1714,7 +1773,7 @@ function mountCustomSelects(){
 document.addEventListener('pointerdown',e=>{
   if(SEL_MENU&&!SEL_MENU.contains(e.target)&&!e.target.closest('.selbtn'))closeSelMenu();
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSelMenu();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('fsInput')&&$('fsInput').classList.contains('open')){e.stopPropagation();closeFsInput();return;}closeSelMenu();}});
 window.addEventListener('resize',closeSelMenu);
 
 function layout(preset){
@@ -1970,7 +2029,7 @@ window.addEventListener('keydown',e=>{
   if(e.isComposing)return;   // 中文输入法组字中不触发
   if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
   const k=(e.key||'').toLowerCase();
-  if(e.key==='Enter'){e.preventDefault();$('go').click();}
+  if(e.key==='Enter'){e.preventDefault();closeFsInput();$('go').click();}
   else if(k==='.'||e.code==='Period'){e.preventDefault();$('stop').click();}
 });
 $('freevram').onclick=async()=>{await fetch('/api/freevram',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});msg('已清显存');};
@@ -2443,6 +2502,90 @@ function shieldAutofill(root){
     }
   });
 }
+/* 全屏输入：提示词节点（选中组）与草稿板共用一套纸面编辑器 */
+let ACTIVE_PG=0,FSI=null;
+function setActivePg(i){
+  const gs=promptGroupEls();if(!gs.length)return;
+  ACTIVE_PG=Math.max(0,Math.min(gs.length-1,i));
+  gs.forEach((g,k)=>g.classList.toggle('sel',k===ACTIVE_PG));
+}
+function fsiSource(){
+  if(!FSI)return null;
+  if(FSI.kind==='prompt'){const g=promptGroupEls()[FSI.gi];return g?g.querySelector('.ptext'):null;}
+  const n=nodes.find(n=>n.type==='scratch'&&n.uid===FSI.uid);
+  return n?n.el.querySelector('.draftText'):null;
+}
+function fsiSync(){
+  const ta=$('fsiTa'),src=fsiSource();if(!ta||!src)return;
+  if(src.value!==ta.value){src.value=ta.value;src.dispatchEvent(new Event('input',{bubbles:true}));}
+  $('fsiCount').textContent=String(ta.value.length);
+}
+function fsiTabs(){
+  const box=$('fsiTabs');box.innerHTML='';
+  if(FSI.kind==='prompt'){
+    const gs=promptGroupEls();
+    gs.forEach((g,i)=>{
+      const b=document.createElement('button');b.type='button';
+      b.className='fsi-tab'+(i===FSI.gi?' on':'')+(g.classList.contains('off')?' off':'');
+      const ttl=g.querySelector('.pttl');b.textContent=String(i+1).padStart(2,'0')+' '+(ttl?ttl.textContent:'提示词');
+      b.onclick=()=>{fsiSync();FSI.gi=i;fsiLoad();};
+      box.appendChild(b);
+    });
+    const pill=$('fsiPill');pill.style.display='';pill.classList.toggle('on',!!gs[FSI.gi]&&!gs[FSI.gi].classList.contains('off'));
+  }else{
+    const b=document.createElement('button');b.type='button';b.className='fsi-tab on';b.textContent='草稿板';
+    box.appendChild(b);$('fsiPill').style.display='none';
+  }
+}
+function fsiTags(){
+  const box=$('fsiTags');box.innerHTML='';
+  if(FSI.kind!=='prompt')return;
+  S.media.forEach(m=>{
+    const t=tagOf(m),b=document.createElement('button');b.type='button';b.className='fsi-tag';b.textContent=t;
+    b.onclick=()=>{const ta=$('fsiTa'),a=ta.selectionStart??ta.value.length,e=ta.selectionEnd??ta.value.length;
+      ta.value=ta.value.slice(0,a)+t+ta.value.slice(e);ta.focus();ta.selectionStart=ta.selectionEnd=a+t.length;fsiSync();};
+    box.appendChild(b);
+  });
+}
+function fsiLoad(){
+  const src=fsiSource();if(!src)return;
+  fsiTabs();fsiTags();
+  $('fsiTa').value=src.value;$('fsiCount').textContent=String(src.value.length);
+  const ta=$('fsiTa');ta.focus();try{ta.selectionStart=ta.selectionEnd=ta.value.length;}catch(e){}
+}
+function openFsInput(kind,node){
+  if(kind==='prompt'){setActivePg(ACTIVE_PG);FSI={kind:'prompt',gi:ACTIVE_PG};}
+  else FSI={kind:'scratch',uid:node.uid};
+  $('fsInput').classList.add('open');fsiLoad();
+}
+function closeFsInput(){
+  if(!$('fsInput')||!$('fsInput').classList.contains('open'))return;
+  fsiSync();$('fsInput').classList.remove('open');FSI=null;saveDraftSoon();
+}
+function fsiFont(v){
+  v=Math.max(16,Math.min(30,Math.round(v)));
+  $('fsiRange').value=v;$('fsInput').style.setProperty('--fsi-fs',v+'px');
+  try{localStorage.setItem('telaUI.fsi.fs',String(v));}catch(e){}
+}
+(function(){
+  let initFs=22;try{initFs=parseInt(localStorage.getItem('telaUI.fsi.fs'),10)||22;}catch(e){}
+  fsiFont(initFs);
+  $('fsiClose').onclick=closeFsInput;
+  $('fsiRange').oninput=e=>fsiFont(Number(e.target.value));
+  $('fsiTa').addEventListener('input',fsiSync);
+  $('fsInput').addEventListener('click',e=>{
+    const b=e.target.closest('[data-act]');if(!b)return;
+    const a=b.dataset.act;
+    if(a==='fsiFont')fsiFont(Number($('fsiRange').value)+Number(b.dataset.d));
+    else if(a==='fsiCopy'){const ta=$('fsiTa');ta.select();try{document.execCommand('copy');ta.setSelectionRange(ta.value.length,ta.value.length);}catch(e){}}
+    else if(a==='fsiClear'){$('fsiTa').value='';fsiSync();setTimeout(()=>$('fsiTa').focus(),0);}
+    else if(a==='fsiToggle'&&FSI&&FSI.kind==='prompt'){
+      const arr=promptGroupsData(),g=arr[FSI.gi];if(!g)return;
+      g.on=!g.on;renderPromptGroups(arr);fsiTabs();scheduleWires();saveDraftSoon();
+    }
+  });
+})();
+
 shieldAutofill();
 new MutationObserver(ms=>{
   for(const m of ms)for(const n of m.addedNodes){
