@@ -280,8 +280,8 @@ def apply_dither(path, amount, kind="random"):
             return False
         Image, _ = mod
         import random as _rnd
-        with Image.open(path) as im:
-            im = im.convert("RGB")
+        with Image.open(path) as src:
+            im = src.convert("RGB")
             w, h = im.size
             px = im.load()
             amp = float(amount)  # 0..4 个 8bit 灰阶
@@ -306,7 +306,9 @@ def apply_dither(path, amount, kind="random"):
                             0 if g + t < 0 else 255 if g + t > 255 else int(g + t + 0.5),
                             0 if b + t < 0 else 255 if b + t > 255 else int(b + t + 0.5),
                         )
-            im.save(path)
+            tmp = path + ".tmp"
+            im.save(tmp)
+        os.replace(tmp, path)
         return True
     except Exception:
         return False
@@ -1650,11 +1652,16 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/outputs":
                 items = []
                 cand = []
+                with LOCK:
+                    busy = (os.path.normcase(os.path.abspath(JOB["out"]))
+                            if (JOB.get("out") and JOB.get("status") not in ("idle", "done")) else "")
                 for root, dirs, files in os.walk(OUT_DIR):
                     dirs[:] = [d for d in dirs if d != "_archive"]
                     for f in files:
                         if f.lower().endswith((".mp4", ".png")):
                             fp = os.path.join(root, f)
+                            if busy and os.path.normcase(os.path.abspath(fp)) == busy:
+                                continue   # 单个生成（含抖动后处理）真正完成前不对外暴露
                             cand.append((os.path.getmtime(fp), fp, f))
                 cand.sort(key=lambda t: -t[0])
                 for mt, fp, f in cand:

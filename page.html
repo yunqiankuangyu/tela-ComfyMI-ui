@@ -108,7 +108,7 @@ html[data-theme="dark"] #fsInput .fsi-paper{background:#1c1b1f;border-color:#545
 <header>
   <div class="brand">TELA <span>节点画布</span></div>
   <div class="seg" id="presets">
-    <button class="on" data-preset="ref" title="【视频生成 · Ref2VA】参考图 / 起始帧 / 视频 / 音频 + 提示词 → MP4 视频。权重 minimax-h3-ref2va-int4（INT4/w4a8），带帧数、声音；加速 LoRA 自行添加到 LoRA 加载器；参考图默认 0.92MP 省显存。">图生视频</button>
+    <button class="on" data-preset="ref" title="【视频生成 · H3 Video】参考图 / 起始帧 / 视频 / 音频 + 提示词 → MP4 视频。权重与模型自选，带帧数、声音；加速 LoRA 自行添加到 LoRA 加载器；参考图默认 0.92MP 省显存。">视频生成</button>
     <button data-preset="img" title="【图像生成 · MiniMax-H3 Image】提示词 → 单张 PNG，参考图可选（删掉或关闭参考图节点即纯文生图）。权重 H3 Image int8 + 专用文本编码器 / Image VAE；无帧数 / 声音 / 视频加速 LoRA；需要 LoRA 走独立加载器；参考图默认原图不压缩。">图像生成</button>
   </div>
   <button class="tbtn" id="galBtn" title="成片：点击向下展开 / 点击外部或 Esc 收起">▦ 成片</button>
@@ -291,7 +291,7 @@ const ZOOM_MAX=64,ZOOM_MIN=.2;   // 缩放范围：6400% 可把像素放到眼�
 const CANVAS_KEY='telaUI.canvas.v2',CANVAS_KEY_OLD='telaUI.canvas.v1';
 let savedPos={},savedView=null,MODE_CANVAS={};
 try{const _c2=JSON.parse(localStorage.getItem(CANVAS_KEY)||'null');
-  if(_c2&&_c2.modes&&typeof _c2.modes==='object'){if(_c2.modes.plain&&!_c2.modes.img)_c2.modes.img=_c2.modes.plain;for(const k of ['ref','img']){const m=_c2.modes[k];if(!m||typeof m!=='object')continue;const np={};
+  if(_c2&&_c2.modes&&typeof _c2.modes==='object'){for(const k of ['ref','img']){const m=_c2.modes[k];if(!m||typeof m!=='object')continue;const np={};
     if(m.pos&&typeof m.pos==='object'){for(const t in m.pos){const p=m.pos[t];if(p&&isFinite(p.x)&&isFinite(p.y))np[t]={x:+p.x,y:+p.y};}}
     MODE_CANVAS[k]={pos:np,view:(m.view&&isFinite(m.view.x)&&isFinite(m.view.y)&&isFinite(m.view.k))?{x:+m.view.x,y:+m.view.y,k:+m.view.k}:null};}}
 }catch(e){}
@@ -1255,7 +1255,7 @@ function openLightbox(m){
   const lb=$('lightBox'),st=$('lbStage'),cap=$('lbCap');if(!lb||!st)return;
   st.innerHTML='';let el;
   if(m.kind==='video'){el=document.createElement('video');el.src=m.url;el.controls=true;el.autoplay=true;el.loop=true;el.playsInline=true;}
-  else{el=document.createElement('img');el.src=m.url;el.alt=m.name||'';}
+  else{el=document.createElement('img');revealReady(el);el.src=m.url;el.alt=m.name||'';}
   st.appendChild(el);
   if(cap)cap.textContent=(m.name||'素材')+((m.w&&m.h)?' · '+m.w+'×'+m.h:'')+' · 原图'+(m.kind==='video'?'/原视频':' 1:1')+' · 点空白或按 Esc 关闭';
   lb.classList.add('open');
@@ -1567,7 +1567,7 @@ async function pickCkptFile(inp){
 }
 /* 两种模式各自一份完整画布状态：提示词 / 参考素材 / 生成参数 / 高级参数 / 节点位置与视角 */
 const MODES=['ref','img'];
-const MODE_LABEL={ref:'图生视频',img:'图像生成'};
+const MODE_LABEL={ref:'视频生成',img:'图像生成'};
 let MODE_DRAFTS={ref:null,img:null};
 function curPreset(){const b=$('presets')&&$('presets').querySelector('button.on');return (b&&MODES.includes(b.dataset.preset))?b.dataset.preset:'ref';}
 function paramNode(){return nodes.find(n=>n.type==='param'||n.type==='imageParam');}
@@ -1711,12 +1711,12 @@ function applyDraft(d){
   if(!d||typeof d!=='object')return false;
   const wasPlain=d.preset==='plain';
   if(wasPlain)d.preset='img';
-  if(d.modes&&d.modes.plain){if(wasPlain||!d.modes.img)d.modes.img=d.modes.plain;delete d.modes.plain;}
   const preset=MODES.includes(d.preset)?d.preset:'ref';
   const legacy=normMode({prompt:d.prompt,media:d.media,param:d.param,extra:d.extra,loras:d.loras,canvas:d.canvas});
   MODE_DRAFTS={ref:null,img:null};
-  if(d.modes&&typeof d.modes==='object'){MODES.forEach(k=>{const m=normMode(d.modes[k]);if(m)MODE_DRAFTS[k]=m;});}
-  if(!MODE_DRAFTS[preset])MODE_DRAFTS[preset]=legacy;
+  const hasModes=!!(d.modes&&typeof d.modes==='object');
+  if(hasModes)MODES.forEach(k=>{const m=normMode(d.modes[k]);if(m)MODE_DRAFTS[k]=m;});
+  if(!MODE_DRAFTS[preset]&&!hasModes&&!wasPlain)MODE_DRAFTS[preset]=legacy;
   MODES.forEach(k=>{const m=MODE_DRAFTS[k];if(m)MODE_CANVAS[k]={pos:JSON.parse(JSON.stringify(m.canvas.pos||{})),view:m.canvas.view?{...m.canvas.view}:null};});
   MODES.forEach(k=>{SCRATCH[k]=(MODE_DRAFTS[k]&&MODE_DRAFTS[k].notes)||[];HIDDEN[k]=(MODE_DRAFTS[k]&&MODE_DRAFTS[k].hidden)||{};});
   if($('presets'))$('presets').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.preset===preset));
@@ -1847,7 +1847,7 @@ function layout(preset){
   const ref=addIf('ref',40,Y);
   const pro=addIf('prompt',380,Y),par=hid[parKey]?null:addNode(parType,...P('param',720,Y)),out=addIf('out',1060,Y);
   wire(ref,'media',pro,'media');wire(pro,'prompt',par,'prompt');wire(par,'params',out,'params');
-  /* 图生视频：主权重 + 文本编码器 + VAE 移入独立「高级参数」；加速 LoRA 由用户在 LoRA 加载器自行添加 */
+  /* 视频生成：主权重 + 文本编码器 + VAE 移入独立「高级参数」；加速 LoRA 由用户在 LoRA 加载器自行添加 */
   if(preset==='ref'){
     const ex=addIf('extra',720,Y+430);
     wire(ex,'extra',par,'prompt');
@@ -1949,7 +1949,8 @@ function showRound(i){
   if(m){
     const sig='r'+i+'|'+m.url+'|'+(m.size||0);
     if(sig!==ROUND.shownSig||!pv.querySelector('img,video')){ROUND.shownSig=sig;pv.innerHTML='';const el=document.createElement(/\.(mp4|webm|mov|mkv)$/i.test(m.name||'')?'video':'img');
-      el.src=m.url;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}pv.appendChild(el);}
+      if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}else revealReady(el);
+      el.src=m.url;pv.appendChild(el);}
     if(info)info.textContent='第 '+(i+1)+' 次成片：'+m.name+'（'+(m.size/1048576).toFixed(1)+'MB）';
   }else{
     ROUND.shownSig='';
@@ -2126,10 +2127,27 @@ let _htmlVer='',_reloading=false,_lastStat=null,SERVER_IMAGE_MODE=null;
 const LAST_OUT_KEY='telaUI.lastOut.v1';
 function saveLastOut(m,sig){try{localStorage.setItem(LAST_OUT_KEY,JSON.stringify({...m,sig:sig||''}));}catch(e){}}
 function loadLastOut(){try{return JSON.parse(localStorage.getItem(LAST_OUT_KEY)||'null');}catch(e){return null;}}
+function revealReady(el){
+  el.style.visibility='hidden';let tries=0;
+  const show=()=>{el.style.visibility='';};
+  const retry=()=>{
+    const u=el.src||'';
+    if(tries++>=1||!/^https?:/i.test(u))return show();
+    const base=u.split('#')[0],hash=u.slice(base.length);
+    el.addEventListener('load',onLoad,{once:true});
+    el.src=base+(base.includes('?')?'&':'?')+'_r='+Date.now()+hash;
+  };
+  function onLoad(){if(el.decode)el.decode().then(show).catch(retry);else show();}
+  el.addEventListener('load',onLoad,{once:true});
+  el.addEventListener('error',retry,{once:true});
+  return el;
+}
 function showOutMedia(m,prefix){
   const pv=$('preview'),info=$('outInfo');if(!pv||!m)return;
-  pv.innerHTML='';const el=document.createElement(/\.(mp4|webm|mov|mkv)$/i.test(m.name||'')?'video':'img');
-  el.src=m.url;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}pv.appendChild(el);
+  pv.innerHTML='';const isVid=/\.(mp4|webm|mov|mkv)$/i.test(m.name||'');
+  const el=document.createElement(isVid?'video':'img');
+  if(isVid){el.controls=true;el.muted=true;el.playsInline=true;}else revealReady(el);
+  el.src=m.url;pv.appendChild(el);
   if(info)info.textContent=(prefix||'成片：')+m.name+'（'+((m.size||0)/1048576).toFixed(1)+'MB）';
 }
 function restorePreview(){
@@ -2335,7 +2353,7 @@ function showGallery(i){
   if(galShownUrl!==it.url){
     galShownUrl=it.url;view.innerHTML='';let el;
     if(it.kind==='video'){el=document.createElement('video');el.src=it.url;el.controls=true;el.autoplay=true;el.muted=true;el.loop=true;el.playsInline=true;}
-    else{el=document.createElement('img');el.src=it.url;el.alt=galBase(it);}
+    else{el=document.createElement('img');revealReady(el);el.src=it.url;el.alt=galBase(it);}
     view.appendChild(el);
   }
   if(title){title.textContent=g.items.length>1?(g.label+' · 第'+(it.round||galRound+1)+'次'):galBase(it);title.title=it.name;}
