@@ -109,8 +109,7 @@ html[data-theme="dark"] #fsInput .fsi-paper{background:#1c1b1f;border-color:#545
   <div class="brand">TELA <span>节点画布</span></div>
   <div class="seg" id="presets">
     <button class="on" data-preset="ref" title="【视频生成 · Ref2VA】参考图 / 起始帧 / 视频 / 音频 + 提示词 → MP4 视频。权重 minimax-h3-ref2va-int4（INT4/w4a8），带帧数、声音；加速 LoRA 自行添加到 LoRA 加载器；参考图默认 0.92MP 省显存。">图生视频</button>
-    <button data-preset="img" title="【图像生成 · MiniMax-H3 Image】参考图 + 提示词 → 单张 PNG。权重 H3 Image int8 + 专用文本编码器 / Image VAE；无帧数 / 声音 / 视频加速 LoRA；需要 LoRA 走独立加载器；参考图默认原图不压缩。">参考图生图</button>
-    <button data-preset="plain" title="【文生图 · MiniMax-H3 Image】纯提示词 → 单张 PNG，不显示参考图节点；其余与参考图生图一致，LoRA 走独立加载器。">文生图</button>
+    <button data-preset="img" title="【图像生成 · MiniMax-H3 Image】提示词 → 单张 PNG，参考图可选（删掉或关闭参考图节点即纯文生图）。权重 H3 Image int8 + 专用文本编码器 / Image VAE；无帧数 / 声音 / 视频加速 LoRA；需要 LoRA 走独立加载器；参考图默认原图不压缩。">图像生成</button>
   </div>
   <button class="tbtn" id="galBtn" title="成片：点击向下展开 / 点击外部或 Esc 收起">▦ 成片</button>
   <span class="draftst" id="draftState" title="提示词、参考素材、生成参数、高级参数会自动保存为草稿（存在本地 draft.json + 浏览器），下次打开自动恢复；点左下「↺」会重置并清空草稿">草稿 · 自动保存</span>
@@ -288,11 +287,11 @@ function fail(t){msg(t,true);}
 const canvas=$('canvas'),world=$('world'),wires=$('wires');
 const view={x:60,y:40,k:1};
 const ZOOM_MAX=64,ZOOM_MIN=.2;   // 缩放范围：6400% 可把像素放到眼前逐个数（原 800% 不够放大）；20% 缩到全局概览
-/* 画布记忆：三种模式各记各的节点位置 + 平移/缩放（localStorage + 草稿双写） */
+/* 画布记忆：两种模式各记各的节点位置 + 平移/缩放（localStorage + 草稿双写） */
 const CANVAS_KEY='telaUI.canvas.v2',CANVAS_KEY_OLD='telaUI.canvas.v1';
 let savedPos={},savedView=null,MODE_CANVAS={};
 try{const _c2=JSON.parse(localStorage.getItem(CANVAS_KEY)||'null');
-  if(_c2&&_c2.modes&&typeof _c2.modes==='object'){for(const k of ['ref','img','plain']){const m=_c2.modes[k];if(!m||typeof m!=='object')continue;const np={};
+  if(_c2&&_c2.modes&&typeof _c2.modes==='object'){if(_c2.modes.plain&&!_c2.modes.img)_c2.modes.img=_c2.modes.plain;for(const k of ['ref','img']){const m=_c2.modes[k];if(!m||typeof m!=='object')continue;const np={};
     if(m.pos&&typeof m.pos==='object'){for(const t in m.pos){const p=m.pos[t];if(p&&isFinite(p.x)&&isFinite(p.y))np[t]={x:+p.x,y:+p.y};}}
     MODE_CANVAS[k]={pos:np,view:(m.view&&isFinite(m.view.x)&&isFinite(m.view.y)&&isFinite(m.view.k))?{x:+m.view.x,y:+m.view.y,k:+m.view.k}:null};}}
 }catch(e){}
@@ -685,6 +684,7 @@ function removeNode(n){
     HIDDEN[k][n.type]=1;   // 记住删除，切模式/刷新后保持
   }
   n.el.remove();
+  if(n.type==='ref'&&typeof syncImgRefUI==='function')syncImgRefUI();
   autoFitAll();drawWires();saveDraftSoon();
 }
 function addNode(type,x,y,uid){
@@ -696,8 +696,7 @@ function addNode(type,x,y,uid){
   el.style.left=x+'px';el.style.top=y+'px';el.style.width=w+'px';el.style.borderTop='2px solid '+d.color;
   if(h){el.style.height=h+'px';el.classList.add('hset');}
   let html='<div class="hd"><span class="ic" style="background:'+d.color+'"></span><span class="ttl">'+d.title+'</span><span class="num">#'+id+'</span>'+(type==='prompt'?'<span class="pcnt"></span>':'')+(type==='prompt'||type==='scratch'?'<button type="button" class="fsbtn" data-act="'+(type==='prompt'?'fsOpen':'fsOpenScratch')+'" title="全屏输入">⤢</button>':'')+'<button type="button" class="nbyp" title="启用 / 忽略该节点参数（关闭时直接借过）"><span class="knob"></span></button><button type="button" class="ndel" title="删除这个节点">×</button></div><div class="bd">'+d.build({id})+'</div>';
-  const skipIn=(type==='prompt'&&curPreset()==='plain');   // 文生图无素材输入，不渲染 media 端口
-  d.in.forEach((p,i)=>{if(skipIn)return;html+='<div class="port in" data-port="in" data-name="'+p+'" style="top:'+(38+i*18)+'px"></div>';});
+  d.in.forEach((p,i)=>{html+='<div class="port in" data-port="in" data-name="'+p+'" style="top:'+(38+i*18)+'px"></div>';});
   d.out.forEach((p,i)=>html+='<div class="port out" data-port="out" data-name="'+p+'" style="top:'+(38+i*18)+'px"></div>');
   html+='<div class="rz rz-r" title="拖动调整宽度"></div><div class="rz rz-b" title="拖动调整高度"></div>'+
         '<div class="rz rz-br" title="拖动调整大小 · 双击恢复默认"></div><div class="rz rz-bl" title="拖动调整大小"></div>';
@@ -733,6 +732,7 @@ function addNode(type,x,y,uid){
   const nbyp=el.querySelector('.nbyp');if(nbyp)nbyp.onclick=e=>{e.stopPropagation();n.off=!n.off;
     el.classList.toggle('bypassed',!!n.off);
     nbyp.title=n.off?'已忽略该节点参数（点击启用）':'启用 / 忽略该节点参数（关闭时直接借过）';
+    if(n.type==='ref'&&typeof syncImgRefUI==='function')syncImgRefUI();
     drawWires();saveDraftSoon();msg((n.off?'已忽略「':'已启用「')+d.title+'」节点参数');};
   el.querySelector('.hd').onmousedown=e=>{if(e.button!==0||e.target.closest('button'))return;e.preventDefault();dragNode={n,sx:e.clientX,sy:e.clientY,ox:n.x,oy:n.y};nodes.forEach(x=>x.el.classList.remove('sel'));el.classList.add('sel');e.stopPropagation();};
   el.querySelectorAll('.port').forEach(p=>p.onmousedown=e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();startWire(n,p);});
@@ -1262,6 +1262,7 @@ function openLightbox(m){
 }
 function closeLightbox(){const lb=$('lightBox');if(!lb)return;lb.classList.remove('open');const st=$('lbStage');if(st)st.innerHTML='';}
 function renderMedia(){
+  syncImgRefUI();
   const rn=nodes.find(n=>n.type==='ref'),box=rn&&$('mm_'+rn.id);if(!box)return;box.innerHTML='';
   S.media.forEach((m,i)=>{
     const c=document.createElement('div');
@@ -1329,7 +1330,7 @@ function renderPromptGroups(list){
   const pn=nodes.find(n=>n.type==='prompt');if(!pn)return;
   const box=pn.el.querySelector('.pgroups');if(!box)return;
   const arr=(Array.isArray(list)&&list.length)?list:[{t:'主提示词',on:true,v:''}];
-  const ph=(curPreset()==='plain')?'描述画面…':'描述画面… 用 <Picture 1> 指代素材';
+  const ph=nodes.some(n=>n.type==='ref'&&!n.off)?'描述画面… 用 <Picture 1> 指代素材':'描述画面…';
   box.innerHTML='';
   arr.slice(0,20).forEach((g,i)=>{
     const d=document.createElement('div');d.className='pgrp'+(g.on===false?' off':'');
@@ -1399,8 +1400,8 @@ function rollSeed(){try{const a=new Uint32Array(1);crypto.getRandomValues(a);ret
 
 /* 草稿板：本质就是无出入口的提示词节点 —— 一块可编辑 textarea，存常用提示词。
    每个画布模式可开多个，每个实例 {uid,text,x,y}；位置存实例本身，删除按 uid 移除。 */
-const SCRATCH={ref:[],img:[],plain:[]};
-const HIDDEN={ref:{},img:{},plain:{}};   // 各模式被删除的节点类型（刷新/切模式后保持删除）
+const SCRATCH={ref:[],img:[]};
+const HIDDEN={ref:{},img:{}};   // 各模式被删除的节点类型（刷新/切模式后保持删除）
 function scratchOf(uid){const arr=SCRATCH[curPreset()]||[];return arr.find(s=>s.uid===uid);}
 function newScratchUid(){try{return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}catch(e){return 's'+Math.random().toString(36).slice(2);}}
 /* 把实例里的文字填进草稿板节点的 textarea */
@@ -1564,10 +1565,10 @@ async function pickCkptFile(inp){
     if(j.path&&inp){setPathValue(inp,j.path);inp.dispatchEvent(new Event('input',{bubbles:true}));saveDraftSoon();msg('已选择：'+j.path);}
   }catch(e){fail('选择文件失败：'+e.message);}
 }
-/* 三种模式各自一份完整画布状态：提示词 / 参考素材 / 生成参数 / 高级参数 / 节点位置与视角 */
-const MODES=['ref','img','plain'];
-const MODE_LABEL={ref:'图生视频',img:'参考图生图',plain:'文生图'};
-let MODE_DRAFTS={ref:null,img:null,plain:null};
+/* 两种模式各自一份完整画布状态：提示词 / 参考素材 / 生成参数 / 高级参数 / 节点位置与视角 */
+const MODES=['ref','img'];
+const MODE_LABEL={ref:'图生视频',img:'图像生成'};
+let MODE_DRAFTS={ref:null,img:null};
 function curPreset(){const b=$('presets')&&$('presets').querySelector('button.on');return (b&&MODES.includes(b.dataset.preset))?b.dataset.preset:'ref';}
 function paramNode(){return nodes.find(n=>n.type==='param'||n.type==='imageParam');}
 function normMode(m){
@@ -1658,7 +1659,7 @@ function collectMode(){
 function collectDraft(){
   const cur=curPreset(),m=collectMode();MODE_DRAFTS[cur]=m;
   const modes={};MODES.forEach(k=>{if(k===cur)modes[k]=m;else if(MODE_DRAFTS[k])modes[k]=MODE_DRAFTS[k];});
-  /* 顶层字段保留当前模式（兼容旧版与后端素材清理）；modes 存三种模式各自完整状态 */
+  /* 顶层字段保留当前模式（兼容旧版与后端素材清理）；modes 存两种模式各自完整状态 */
   return {v:2,saved:Date.now(),preset:cur,prompt:m.prompt,media:m.media,param:m.param,extra:m.extra,loras:m.loras,canvas:m.canvas,modes};
 }
 function applyMode(m,preset){
@@ -1708,9 +1709,12 @@ function applyMode(m,preset){
 }
 function applyDraft(d){
   if(!d||typeof d!=='object')return false;
+  const wasPlain=d.preset==='plain';
+  if(wasPlain)d.preset='img';
+  if(d.modes&&d.modes.plain){if(wasPlain||!d.modes.img)d.modes.img=d.modes.plain;delete d.modes.plain;}
   const preset=MODES.includes(d.preset)?d.preset:'ref';
   const legacy=normMode({prompt:d.prompt,media:d.media,param:d.param,extra:d.extra,loras:d.loras,canvas:d.canvas});
-  MODE_DRAFTS={ref:null,img:null,plain:null};
+  MODE_DRAFTS={ref:null,img:null};
   if(d.modes&&typeof d.modes==='object'){MODES.forEach(k=>{const m=normMode(d.modes[k]);if(m)MODE_DRAFTS[k]=m;});}
   if(!MODE_DRAFTS[preset])MODE_DRAFTS[preset]=legacy;
   MODES.forEach(k=>{const m=MODE_DRAFTS[k];if(m)MODE_CANVAS[k]={pos:JSON.parse(JSON.stringify(m.canvas.pos||{})),view:m.canvas.view?{...m.canvas.view}:null};});
@@ -1822,6 +1826,15 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('fsInput')&&$('fsInput').classList.contains('open')){e.stopPropagation();closeFsInput();return;}closeSelMenu();}});
 window.addEventListener('resize',closeSelMenu);
 
+/* 参考图节点存在且启用时，才显示参考图分辨率与 <Picture 1> 提示 */
+function syncImgRefUI(){
+  const on=nodes.some(n=>n.type==='ref'&&!n.off);
+  const ph=on?'描述画面… 用 <Picture 1> 指代素材':'描述画面…';
+  nodes.forEach(n=>{
+    if(n.type==='prompt')n.el.querySelectorAll('.ptext').forEach(ta=>ta.placeholder=ph);
+    if(n.type==='imageParam')n.el.querySelectorAll('.img-ref').forEach(el=>el.style.display=on?'':'none');
+  });
+}
 function layout(preset){
   nodes.forEach(n=>n.el.remove());nodes=[];wiresData=[];nodeSeq=0;
   const Y=30;
@@ -1831,7 +1844,7 @@ function layout(preset){
   const wire=(a,an,b,bn)=>{if(a&&b)wiresData.push({from:a.id,fromName:an,to:b.id,toName:bn});};
   const parType=(preset==='ref')?'param':'imageParam';
   const parKey=(preset==='ref')?'param':parType;
-  const ref=(hid['ref']||preset==='plain')?null:addNode('ref',...P('ref',40,Y));
+  const ref=addIf('ref',40,Y);
   const pro=addIf('prompt',380,Y),par=hid[parKey]?null:addNode(parType,...P('param',720,Y)),out=addIf('out',1060,Y);
   wire(ref,'media',pro,'media');wire(pro,'prompt',par,'prompt');wire(par,'params',out,'params');
   /* 图生视频：主权重 + 文本编码器 + VAE 移入独立「高级参数」；加速 LoRA 由用户在 LoRA 加载器自行添加 */
@@ -1851,7 +1864,7 @@ function layout(preset){
     const lora=addIf('lora',40,Y+430);
     wire(lora,'lora',par,'prompt');
   }
-  if(preset==='img'||preset==='plain'){
+  if(preset==='img'){
     const lora=addIf('lora',40,Y+430);
     wire(lora,'lora',par,'lora');
     const ex=addIf('extra',720,Y+430);
@@ -1869,11 +1882,8 @@ function layout(preset){
     const dt=addIf('dither',1060,Y+430);
     wire(dt,'dither',out,'params');
     const tb=par&&par.el.querySelector('#turboMode');if(tb)tb.checked=true;
-    if(preset==='plain'&&par)par.el.querySelectorAll('.img-ref').forEach(el=>el.style.display='none');
   }
-  /* 提示词占位文案按模式：只有含参考素材的模式才提示 <Picture 1> */
-  {const pt=nodes.find(n=>n.type==='prompt');
-   if(pt)pt.el.querySelectorAll('.ptext').forEach(ta=>ta.placeholder=(preset==='plain')?'描述画面…':'描述画面… 用 <Picture 1> 指代素材');}
+  syncImgRefUI();
 
   /* 草稿板：按当前模式的实例数组创建任意多个可拖动节点 */
   (SCRATCH[preset]||[]).forEach(rec=>{
@@ -1994,7 +2004,8 @@ $('go').onclick=async()=>{
     if(pv){loras.push({path:pv,strength:(s&&s.value.trim())||'1.0'});pushCkptHist(curPreset(),pv,'lora');}
   });
   const refSize=q('refsize')?q('refsize').value:(isImage?'orig':'0.92mp');
-  const refs=[];if(!off('ref'))for(const m of S.media)refs.push({path:m.path,kind:m.kind,size:await refSizeValue(m,refSize)});
+  const rn=nodes.find(n=>n.type==='ref');
+  const refs=[];if(rn&&!rn.off)for(const m of S.media)refs.push({path:m.path,kind:m.kind,size:await refSizeValue(m,refSize)});
   const dn=nodes.find(n=>n.type==='dither');
   const dMode=dn&&dn.el.querySelector('#ditherMode'),dKind=dn&&dn.el.querySelector('#ditherKind');
   const dither=(!off('dither')&&isImage&&dMode&&dMode.value!=='off')?{amount:parseInt(dMode.value,10)||0,kind:dKind?dKind.value:'random'}:null;
